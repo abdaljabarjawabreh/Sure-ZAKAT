@@ -2,62 +2,30 @@
 
 ## The problem
 
-When you sign up for Sure, it asks how you want to use AI. One of the answers is **No AI**.
-Most people read that as "don't send my stuff to an AI company", and that's what it should mean.
-
-Our Zakat feature has a tool that searches the web with Google's Gemini when the built-in
-rulebook can't answer a question. I found out that this tool never checked the user's choice.
-
-Here's how it played out. Sara picks **No AI**. Later she connects her own AI app (like Claude
-Desktop) to Sure so it can read her accounts. She asks it whether zakat is due on her wife's
-gold. The rulebook has no answer, so the app uses the web search, and Sure sends her question
-to Google. She said no to AI, and it went out anyway.
-
-The chat inside Sure was fine, since chat only shows up when AI is on. The leak only happened
-through outside apps (connected through MCP), because that path doesn't check the AI setting.
-
-There was also a smaller issue: if the Google search failed, nobody except the user ever knew.
-Nothing was logged.
+When you sign up for Sure, you can choose **No AI**. But our Zakat web search tool, which sends
+questions to Google's Gemini, never checked that choice. So if a user picked No AI and then
+connected an outside AI app (like Claude Desktop), their Zakat questions could still be sent to
+Google.
 
 ## Why it happened
 
-We built Zakat during the hackathon, on an older version of Sure. After that, the Sure team
-added a central place that every AI call is supposed to go through. It checks whether the user
-agreed, which AI provider to use, and records the usage. Our web search was written before
-that existed, so it just called Google directly and skipped all of it. I noticed when I merged
-the latest Sure code into my fork.
+We built Zakat at the hackathon. After that, Sure added a central system that checks every AI
+call for user consent. Our web search was older, so it skipped those checks.
 
 ## What I did
 
-- The web search tool now only appears when the user has AI turned on. This one check covers
-  both the in-app chat and outside apps, because they use the same list of tools.
-- The other Zakat tools still work for everyone. They only use the user's own numbers and the
-  built-in rulebook, so nothing leaves Sure.
-- When a web search fails, it now gets written to the app's support log, so an admin can see it.
-- I added tests that prove a user with AI off can't reach the web search, even by asking for it
-  by name. I also checked that these tests fail on the old code, so they actually catch the bug.
+- The web search now only appears when the user has AI turned on.
+- Failed searches are now logged, so an admin can see them.
+- I added tests that fail on the old code and pass with the fix.
 
-All the Zakat, assistant and MCP tests pass.
+## Why this way
 
-## Why I did it this way
+I first thought about plugging the search into Sure's new AI system, but that system doesn't
+support web search, so it would have turned the feature off for everyone. Instead, I check the
+same AI setting Sure itself uses. It's a small fix that only touches Zakat code.
 
-My first idea was to plug the web search into Sure's new central AI system, since that's the
-"proper" place for it. When I looked closer, that system only knows about things like chat and
-text search. It has no idea what "search Google" is, so it would have just switched the feature
-off for everyone. Making it understand Google search would mean changing Sure's core AI code,
-which isn't my code and felt more like building a new feature than fixing a bug.
+Users with AI off still get their Zakat amount, because that part never used AI.
 
-So I went with something smaller: check the user's AI setting before offering the tool. It's
-the same setting Sure's own AI system checks, so it behaves like the rest of the app. It fixes
-the actual problem (no question leaves Sure if you said No AI), it only touches Zakat code, and
-it's easy to review.
+## Still to improve
 
-For someone with AI off, nothing important breaks. Their Zakat amount is still calculated,
-because that part never used AI. If the rulebook can't answer something, they're told to ask a
-scholar instead.
-
-## What's still not perfect
-
-The web search still uses its own Google key instead of the AI provider the admin picked, and
-its usage isn't counted with the rest of the app's AI usage. If Sure's AI system ever learns
-about web search, this tool should move over to it.
+The web search still uses its own Google key instead of the admin's chosen AI provider.
