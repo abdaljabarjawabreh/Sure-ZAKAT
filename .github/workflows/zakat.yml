@@ -1,6 +1,8 @@
 name: Zakat
 
-on: push
+on:
+  push:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -53,7 +55,13 @@ jobs:
           bin/rails db:schema:load
 
       - name: Zakat tests
-        run: bin/rails test test/models/zakat test/controllers/zakat_controller_test.rb test/controllers/zakat_planning_controller_test.rb test/controllers/zakat_flags_test.rb test/controllers/pages_controller_test.rb
+        run: |
+          # Running test files directly skips test:prepare (Tailwind build),
+          # and the page tests need the stylesheet.
+          bin/rails test:prepare
+          bin/rails test test/models/zakat test/controllers/zakat_*_test.rb \
+            test/models/assistant/function/*zakat*_test.rb test/models/assistant_test.rb \
+            test/controllers/pages_controller_test.rb
 
       - name: Rubocop
         run: bin/rubocop -f github
