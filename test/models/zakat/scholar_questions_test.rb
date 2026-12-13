@@ -8,10 +8,9 @@ class Zakat::ScholarQuestionsTest < ActiveSupport::TestCase
     @scholar = Zakat::Scholars.all.first
   end
 
-  test "the sheikh is reached on WhatsApp and the three bodies have no link yet" do
-    assert_equal %w[sheikh-abu-arar palestinian-dar-al-ifta awqaf-zakat-committees an-najah-sharia-faculty], Zakat::Scholars.all.map(&:id)
-    assert_equal "https://wa.me/972568207267", Zakat::Scholars.find("sheikh-abu-arar").url
-    assert_equal %w[sheikh-abu-arar], Zakat::Scholars.all.select(&:contactable?).map(&:id)
+  test "only official bodies are listed, and none has a contact link until it is confirmed" do
+    assert_equal %w[palestinian-dar-al-ifta awqaf-zakat-committees an-najah-sharia-faculty], Zakat::Scholars.all.map(&:id)
+    assert_empty Zakat::Scholars.all.select(&:contactable?)
   end
 
   test "a question is kept with the user's madhhab" do

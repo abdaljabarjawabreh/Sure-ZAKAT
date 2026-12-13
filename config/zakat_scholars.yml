@@ -7,11 +7,6 @@
 #   description: one sentence on when to ask them
 #   url:         official fatwa request page, mailto: or https://wa.me/ link; empty until confirmed
 scholars:
-  - id: sheikh-abu-arar
-    name: الشيخ ابو عرار رضي الله عنه
-    kind: fatwa
-    description: Ask on WhatsApp.
-    url: https://wa.me/972568207267
   - id: palestinian-dar-al-ifta
     name: Palestinian Dar al-Ifta
     kind: fatwa
