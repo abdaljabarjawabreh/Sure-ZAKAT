@@ -757,6 +757,24 @@ class McpControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a user who turned AI off can't reach Zakat web search over MCP" do
+    @user.update_zakat_preferences(enabled: true, assistant_enabled: true)
+    @user.update!(ai_enabled: false)
+    Zakat::WebSearch.expects(:new).never
+
+    with_mcp_env do
+      post "/mcp", params: jsonrpc_request("tools/list").to_json, headers: mcp_headers(@token)
+      tool_names = JSON.parse(response.body)["result"]["tools"].map { |t| t["name"] }
+      assert_includes tool_names, "get_zakat_summary"
+      assert_not_includes tool_names, "search_zakat_web"
+
+      post "/mcp", params: jsonrpc_request("tools/call", { name: "search_zakat_web", arguments: { query: "q" } }, id: 9).to_json,
+           headers: mcp_headers(@token)
+      assert_response :ok
+      assert_equal(-32602, JSON.parse(response.body)["error"]["code"])
+    end
+  end
+
   test "tools/call rejects create_rule for a guest" do
     with_guest_mcp_env do
       assert_no_difference "Rule.count" do

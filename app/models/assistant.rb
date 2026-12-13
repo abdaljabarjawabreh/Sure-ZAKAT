@@ -43,6 +43,7 @@ module Assistant
   ].freeze
 
   # Zakat tools: read-only, listed only for users who turned Zakat on.
+  # Web search also needs the person's own AI switch (see zakat_function_classes).
   ZAKAT_FUNCTION_CLASSES = [
     Function::GetZakatSummary,
     Function::SearchZakatRules,
@@ -143,12 +144,19 @@ module Assistant
       ]
 
       classes += PREVIEW_FUNCTION_CLASSES if user&.preview_features_enabled?
-      classes += ZAKAT_FUNCTION_CLASSES if user&.zakat_enabled? && user.zakat_assistant_enabled?
+      classes += zakat_function_classes(user) if user&.zakat_enabled? && user.zakat_assistant_enabled?
       classes -= FAMILY_CONFIG_FUNCTION_CLASSES if user&.guest?
       classes.select { |fn_class| ALWAYS_LISTED_FUNCTION_CLASSES.include?(fn_class) || ai_feature_available?(fn_class, user) }
     end
 
     private
+      # Web search sends the question to Google, so like any `:user` AI feature it
+      # needs the person's own AI switch (Ai::Consent). Chat already requires that
+      # switch; MCP does not, so it's checked here for both.
+      def zakat_function_classes(user)
+        user.ai_enabled ? ZAKAT_FUNCTION_CLASSES : ZAKAT_FUNCTION_CLASSES - [ Function::SearchZakatWeb ]
+      end
+
       def ai_feature_available?(fn_class, user)
         feature = fn_class.ai_feature
         feature.nil? || user.nil? || Ai.available?(feature, family: user.family, user:)

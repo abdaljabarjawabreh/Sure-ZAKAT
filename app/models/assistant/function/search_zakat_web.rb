@@ -47,6 +47,15 @@ class Assistant::Function::SearchZakatWeb < Assistant::Function
       verify_notice: "From the web, not from the rulebook. Not a fatwa. The user must verify with a qualified scholar or an official source."
     }.compact
   rescue Zakat::WebSearch::Error => e
+    DebugLogEntry.capture(
+      category: "zakat",
+      level: "warn",
+      message: "Zakat web search failed: #{e.message}",
+      source: self.class.name,
+      provider_key: "gemini",
+      user: user,
+      metadata: { model: Zakat::WebSearch.model }
+    )
     { error: "web_search_failed", message: "#{e.message}. Tell the user to ask a scholar." }
   end
 end

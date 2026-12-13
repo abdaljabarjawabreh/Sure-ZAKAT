@@ -32,6 +32,20 @@ class AssistantTest < ActiveSupport::TestCase
     Assistant::ZAKAT_FUNCTION_CLASSES.each { |fn_class| assert_includes Assistant.function_classes(user), fn_class }
   end
 
+  test "Zakat web search needs the user's own AI switch, the other Zakat tools don't" do
+    user = users(:family_admin)
+    user.update_zakat_preferences(enabled: true, assistant_enabled: true)
+    user.update!(ai_enabled: false)
+
+    classes = Assistant.function_classes(user)
+    assert_not_includes classes, Assistant::Function::SearchZakatWeb
+    assert_includes classes, Assistant::Function::GetZakatSummary
+    assert_includes classes, Assistant::Function::SearchZakatRules
+
+    user.update!(ai_enabled: true)
+    assert_includes Assistant.function_classes(user), Assistant::Function::SearchZakatWeb
+  end
+
   test "the chat instructions carry the Zakat guard only when Zakat is on" do
     user = users(:family_admin)
     currency = Money::Currency.new("USD")
