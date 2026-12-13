@@ -123,6 +123,12 @@ class ZakatController < ApplicationController
     end
   end
 
+  # Sent by the page tour once it has opened by itself, so it doesn't again.
+  def tour_seen
+    Current.user.mark_zakat_tour_seen!
+    head :no_content
+  end
+
   private
     def flag?(name) = Current.user.public_send(:"zakat_#{name}_enabled?")
 

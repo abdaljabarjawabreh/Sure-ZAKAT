@@ -3,7 +3,8 @@ import { Controller } from "@hotwired/stimulus";
 // A step-by-step tour of the Zakat page. Elements to explain carry
 // data-tour-step with data-tour-title and data-tour-body; the first step is a
 // welcome with no element. The tour is non-modal so the highlighted element
-// stays visible.
+// stays visible. On a first visit it opens by itself, once; the help button
+// replays it.
 export default class extends Controller {
   static targets = [
     "panel",
@@ -19,7 +20,17 @@ export default class extends Controller {
     counter: String,
     welcomeTitle: String,
     welcomeBody: String,
+    auto: Boolean,
+    seenUrl: String,
   };
+
+  connect() {
+    if (!this.autoValue) return;
+
+    this.autoValue = false;
+    this.start();
+    this.markSeen();
+  }
 
   disconnect() {
     this.stop();
@@ -53,6 +64,26 @@ export default class extends Controller {
     this.observer = new MutationObserver(() => this.highlight());
     this.observer.observe(this.element, { childList: true, subtree: true });
     this.show();
+  }
+
+  // Recorded when the tour opens, not when it ends, so a reload mid-tour
+  // doesn't open it again.
+  async markSeen() {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]');
+
+    try {
+      const response = await fetch(this.seenUrlValue, {
+        method: "POST",
+        headers: csrfToken ? { "X-CSRF-Token": csrfToken.content } : {},
+      });
+      if (!response.ok)
+        console.error(
+          "[Zakat tour] Failed to record the tour as seen:",
+          response.status,
+        );
+    } catch (error) {
+      console.error("[Zakat tour] Failed to record the tour as seen:", error);
+    }
   }
 
   stop() {

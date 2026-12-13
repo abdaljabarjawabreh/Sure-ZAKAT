@@ -17,7 +17,9 @@
      data-zakat-tour-highlight-value="outline-2 outline-solid outline-offset-4 outline-focus-ring"
      data-zakat-tour-counter-value="<%= t("zakat.tour.counter") %>"
      data-zakat-tour-welcome-title-value="<%= t("zakat.tour.welcome.title") %>"
-     data-zakat-tour-welcome-body-value="<%= t("zakat.tour.welcome.body") %>">
+     data-zakat-tour-welcome-body-value="<%= t("zakat.tour.welcome.body") %>"
+     data-zakat-tour-auto-value="<%= !Current.user.zakat_tour_seen? %>"
+     data-zakat-tour-seen-url-value="<%= tour_seen_zakat_path %>">
   <header class="flex items-start justify-between gap-4">
     <div>
       <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>

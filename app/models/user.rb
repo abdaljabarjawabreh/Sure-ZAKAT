@@ -793,6 +793,16 @@ class User < ApplicationRecord
     preferences&.dig("zakat_madhhab").presence_in(Zakat::MADHHABS)
   end
 
+  # The Zakat page tour opens by itself until it has been shown once; the
+  # help button replays it at any time.
+  def zakat_tour_seen?
+    preferences&.dig("zakat_tour_seen") == true
+  end
+
+  def mark_zakat_tour_seen!
+    with_locked_preferences { |prefs| prefs["zakat_tour_seen"] = true }
+  end
+
   def zakat_calendar
     preferences&.dig("zakat_calendar").presence_in(Zakat::CALENDARS) || "hijri"
   end

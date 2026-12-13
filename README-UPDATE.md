@@ -52,3 +52,24 @@ first time, and if you move it, it stays where you put it.
 The dashboard already has a system for its boxes, so I used it instead of inventing something
 new. The card itself didn't change, only where it lives. The balance sheet is back to exactly
 how Sure has it, which also makes future updates from Sure easier to merge.
+
+## 3. The Zakat tour opens by itself on the first visit
+
+### The problem
+
+The Zakat page has a step-by-step tour that explains the figures, but it only started if you
+found and clicked the small (?) button in the corner. New users, who need it most, mostly never
+saw it.
+
+### What I did
+
+The first time someone opens the Zakat page, the tour starts by itself. After that it never
+pops up again, and the (?) button stays so anyone can replay it.
+
+### Why this way
+
+I thought about showing the button only on the first visit, but then anyone who skipped the
+tour could never get it back. Opening it once by itself and keeping the button gives new users
+the help without getting in the way of everyone else. The app remembers the tour was shown as
+soon as it opens, not when it ends, so reloading the page halfway through doesn't start it
+again.

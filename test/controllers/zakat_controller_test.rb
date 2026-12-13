@@ -16,6 +16,24 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to settings_preferences_path
   end
 
+  test "the page tour opens by itself until it has been shown once, and the help button stays" do
+    get zakat_path
+    assert_select "[data-controller='zakat-tour'][data-zakat-tour-auto-value='true'][data-zakat-tour-seen-url-value='#{tour_seen_zakat_path}']"
+
+    post tour_seen_zakat_path
+    assert_response :no_content
+    assert @user.reload.zakat_tour_seen?
+
+    get zakat_path
+    assert_select "[data-controller='zakat-tour'][data-zakat-tour-auto-value='false']"
+    assert_select "button[data-action='zakat-tour#start']"
+  end
+
+  test "showing the page doesn't record the tour as seen" do
+    get zakat_path
+    assert_not @user.reload.zakat_tour_seen?
+  end
+
   test "no year starts below the nisab" do
     get zakat_path
     assert_response :success
