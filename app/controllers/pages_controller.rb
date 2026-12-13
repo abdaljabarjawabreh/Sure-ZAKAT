@@ -20,7 +20,8 @@ class PagesController < ApplicationController
     "cashflow_donut"     => { col_span: "single", grow: false, min_height: 0 },
     "investment_summary" => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
     "net_worth_chart"    => { col_span: "single", grow: true,  min_height: 208, width_toggle: true },
-    "balance_sheet"      => { col_span: "single", grow: false, min_height: 0, width_toggle: true }
+    "balance_sheet"      => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
+    "zakat"              => { col_span: "single", grow: false, min_height: 0, width_toggle: true }
   }.freeze
 
   # Number of consecutive months (ending at the selected month) shown as
@@ -39,6 +40,9 @@ class PagesController < ApplicationController
   # Selectable height presets (px) for grow widgets.
   DASHBOARD_HEIGHT_PRESETS = { "compact" => 208, "auto" => 288, "tall" => 416 }.freeze
   DEFAULT_HEIGHT_PRESET = "auto"
+
+  # Widgets placed first when missing from the saved order (see ordered_dashboard_section_keys).
+  LEADING_DASHBOARD_SECTIONS = %w[insights_feed zakat].freeze
 
   skip_authentication only: %i[redis_configuration_error privacy terms]
   before_action :ensure_intro_guest!, only: :intro
@@ -172,6 +176,7 @@ class PagesController < ApplicationController
     def dashboard_section_builders
       {
         "insights_feed" => -> { insights_feed_section },
+        "zakat" => -> { zakat_section },
         "cashflow_sankey" => -> {
           {
             key: "cashflow_sankey",
@@ -292,9 +297,12 @@ class PagesController < ApplicationController
     def hidden_dashboard_section(key)
       return nil if key == "insights_feed" && !preview_features_enabled?
 
+      return nil if key == "zakat" && !Current.user.zakat_enabled?
+
       visible = case key
       when "investment_summary" then investment_summary_available?
       when "insights_feed" then Current.family.insights.visible.exists?
+      when "zakat" then true
       else @accounts.any?
       end
 
@@ -343,6 +351,23 @@ class PagesController < ApplicationController
       }
     end
 
+    # Only for users who turned Zakat on, like insights_feed for preview users.
+    # Shown while a year is due or expected; below the nisab there is no amount.
+    def zakat_section
+      return nil unless Current.user.zakat_enabled?
+
+      summary = helpers.zakat_due_summary
+      {
+        key: "zakat",
+        title: "pages.dashboard.zakat.title",
+        partial: "pages/dashboard/zakat",
+        layout: section_layout("zakat"),
+        locals: { summary: summary },
+        visible: summary.present?,
+        collapsible: true
+      }
+    end
+
     def build_dashboard_sections
       hidden_keys = Current.user.dashboard_hidden_sections
       builders = dashboard_section_builders
@@ -358,15 +383,15 @@ class PagesController < ApplicationController
     end
 
     # The order the dashboard lays its widgets out in: the user's saved order,
-    # then any widget missing from it (future-proofing). The insights feed
-    # leads instead of appending: it's a proactive surface, and appending
-    # would bury it below the fold for every family with a saved order. Users
-    # can still drag it back down — that choice persists.
+    # then any widget missing from it (future-proofing). The insights feed and
+    # Zakat lead instead of appending: each is a proactive surface, and
+    # appending would bury it below the fold for every family with a saved
+    # order. Users can still drag them down — that choice persists.
     def ordered_dashboard_section_keys
       keys = dashboard_section_builders.keys
       saved = Current.user.dashboard_section_order & keys
       unsaved = keys - saved
-      (unsaved & %w[insights_feed]) + saved + (unsaved - %w[insights_feed])
+      (unsaved & LEADING_DASHBOARD_SECTIONS) + saved + (unsaved - LEADING_DASHBOARD_SECTIONS)
     end
 
     # Resolves a section's layout guardrails, applying the user's height preset

@@ -190,6 +190,43 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "form[action='#{dashboard_section_hidden_path("insights_feed")}']", count: 0
   end
 
+  test "Zakat due is its own dashboard section, first, and not inside the balance sheet" do
+    @user.update_zakat_preferences(enabled: true)
+    Zakat::Tracker.any_instance.stubs(:open_cycle).returns(stub(due?: true, ends_on: Date.current))
+    Zakat::Tracker.any_instance.stubs(:due_amount).returns(1234.to_d)
+
+    get root_path
+
+    assert_response :ok
+    assert_equal "zakat", css_select("section[data-section-key]").first["data-section-key"]
+    assert_select "section[data-section-key='zakat'] a[href='#{zakat_path}']", text: /#{I18n.t("zakat.dashboard.title")}/
+    assert_select "section[data-section-key='balance_sheet'] a[href='#{zakat_path}']", count: 0
+  end
+
+  test "the Zakat section is left out when Zakat is off or nothing is due" do
+    @user.update_zakat_preferences(enabled: false)
+    get root_path
+    assert_select "section[data-section-key='zakat']", count: 0
+
+    @user.update_zakat_preferences(enabled: true)
+    Zakat::Tracker.any_instance.stubs(:open_cycle).returns(nil)
+    get root_path
+    assert_select "section[data-section-key='zakat']", count: 0
+  end
+
+  test "a hidden Zakat section skips the Zakat figures and is offered back only while Zakat is on" do
+    @user.update_zakat_preferences(enabled: true)
+    @user.update_dashboard_section_hidden("zakat", true)
+    Zakat::Tracker.expects(:new).never
+
+    get root_path(customize: true)
+    assert_select "form[action='#{dashboard_section_hidden_path("zakat")}']"
+
+    @user.update_zakat_preferences(enabled: false)
+    get root_path(customize: true)
+    assert_select "form[action='#{dashboard_section_hidden_path("zakat")}']", count: 0
+  end
+
   # A user who never reordered has only the default order saved, which leaves
   # out widgets like money_flow that render after it.
   test "update_preferences keeps a hidden widget's place when the saved order never listed it" do

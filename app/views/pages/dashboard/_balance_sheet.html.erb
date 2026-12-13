@@ -130,24 +130,6 @@
       <% end %>
     </div>
   <% end %>
-
-  <% if (zakat_due = zakat_due_summary) %>
-    <% amount, cycle = zakat_due %>
-    <div class="px-4">
-      <%= link_to zakat_path, class: "flex items-center justify-between gap-3 rounded-xl bg-container-inset p-4 hover:bg-container-inset-hover transition-colors" do %>
-        <div class="flex items-center gap-2">
-          <%= icon "scale", size: "sm", class: "text-secondary" %>
-          <div>
-            <p class="text-sm font-medium text-primary"><%= cycle.due? ? t("zakat.dashboard.title") : t("zakat.dashboard.expected_title") %></p>
-            <p class="text-xs text-secondary">
-              <%= cycle.due? ? t("zakat.dashboard.due_now") : t("zakat.dashboard.due_on", date: format_date(cycle.ends_on)) %>
-            </p>
-          </div>
-        </div>
-        <p class="text-sm font-medium text-primary privacy-sensitive"><%= amount.format(precision: 0) %></p>
-      <% end %>
-    </div>
-  <% end %>
 </div>
 
 <%# Custom style for hiding ruler when details are open %>
