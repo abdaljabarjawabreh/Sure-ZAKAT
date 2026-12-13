@@ -1,82 +1,63 @@
-# Update: Zakat web search now respects the user's "No AI" choice
+# What I changed: Zakat web search now listens to "No AI"
 
 ## The problem
 
-During onboarding, Sure asks every user **"How would you like to use Sure?"** and offers
-**No AI**, **Built-in AI** or **Bring your own AI agent**. Choosing **No AI** turns off the
-user's AI switch (`users.ai_enabled`). To the user that means: *don't send my information to an
-AI company.*
+When you sign up for Sure, it asks how you want to use AI. One of the answers is **No AI**.
+Most people read that as "don't send my stuff to an AI company", and that's what it should mean.
 
-The Zakat module has an assistant tool, `search_zakat_web`, that sends a Zakat question to
-Google's Gemini when the built-in rulebook has no answer. That tool never checked the AI switch.
+Our Zakat feature has a tool that searches the web with Google's Gemini when the built-in
+rulebook can't answer a question. I found out that this tool never checked the user's choice.
 
-**Example.** Sara picks **No AI**, then connects her own AI app (for example, Claude Desktop) to
-Sure over MCP to look at her accounts. She asks it: *"Is zakat due on my wife's gold
-jewelry?"*
+Here's how it played out. Sara picks **No AI**. Later she connects her own AI app (like Claude
+Desktop) to Sure so it can read her accounts. She asks it whether zakat is due on her wife's
+gold. The rulebook has no answer, so the app uses the web search, and Sure sends her question
+to Google. She said no to AI, and it went out anyway.
 
-1. Her app asks Sure which tools it has. Sure lists the web search tool.
-2. The rulebook has no answer, so her app calls the web search.
-3. Sure sends Sara's question to Google, even though she chose **No AI**.
+The chat inside Sure was fine, since chat only shows up when AI is on. The leak only happened
+through outside apps (connected through MCP), because that path doesn't check the AI setting.
 
-The in-app chat was never affected, because chat only exists while the switch is on. The leak
-was through **MCP**, which doesn't check the AI switch.
+There was also a smaller issue: if the Google search failed, nobody except the user ever knew.
+Nothing was logged.
 
-A second, smaller problem: when Gemini failed, the error went back to the chat and nowhere else,
-so an admin had no way to see that web search was broken.
+## Why it happened
 
-## What caused it
+We built Zakat during the hackathon, on an older version of Sure. After that, the Sure team
+added a central place that every AI call is supposed to go through. It checks whether the user
+agreed, which AI provider to use, and records the usage. Our web search was written before
+that existed, so it just called Google directly and skipped all of it. I noticed when I merged
+the latest Sure code into my fork.
 
-The Zakat feature was built at the hackathon on an older version of Sure. Afterwards, upstream
-added a central AI layer (`app/models/ai/`) that decides, for every AI feature:
+## What I did
 
-- whether the user has agreed to AI (consent),
-- which provider and model the admin chose,
-- how usage and cost are recorded.
+- The web search tool now only appears when the user has AI turned on. This one check covers
+  both the in-app chat and outside apps, because they use the same list of tools.
+- The other Zakat tools still work for everyone. They only use the user's own numbers and the
+  built-in rulebook, so nothing leaves Sure.
+- When a web search fails, it now gets written to the app's support log, so an admin can see it.
+- I added tests that prove a user with AI off can't reach the web search, even by asking for it
+  by name. I also checked that these tests fail on the old code, so they actually catch the bug.
 
-Zakat's web search was written before that layer existed. It calls Gemini directly, so none of
-those checks applied to it. When I merged upstream into my fork, the gap became visible.
+All the Zakat, assistant and MCP tests pass.
 
-## What I changed
+## Why I did it this way
 
-| File | Change |
-|---|---|
-| `app/models/assistant.rb` | The Zakat web search tool is listed only when the user's AI switch is on. One check covers both chat and MCP, because they share the same tool list. The other two Zakat tools stay: they only read the user's own figures and the built-in rulebook, and send nothing outside Sure. |
-| `app/models/assistant/function/search_zakat_web.rb` | A failed web search is also written to the app's support log (`DebugLogEntry`, category `zakat`), so an admin can see it. |
-| `test/models/assistant_test.rb` | AI switch off: web search not listed, the other Zakat tools still listed. AI switch on: web search listed. |
-| `test/controllers/mcp_controller_test.rb` | A user with AI off doesn't see web search over MCP, calling it by name is rejected, and Google is never contacted. |
-| `test/models/assistant/function/search_zakat_web_test.rb` | A failed search writes a log entry with the user, family and error. |
+My first idea was to plug the web search into Sure's new central AI system, since that's the
+"proper" place for it. When I looked closer, that system only knows about things like chat and
+text search. It has no idea what "search Google" is, so it would have just switched the feature
+off for everyone. Making it understand Google search would mean changing Sure's core AI code,
+which isn't my code and felt more like building a new feature than fixing a bug.
 
-I checked that both new access tests **fail on the old code** and pass with the fix, so they
-really guard against this bug. All 453 Zakat, assistant and MCP tests pass, and RuboCop and
-Brakeman report nothing.
+So I went with something smaller: check the user's AI setting before offering the tool. It's
+the same setting Sure's own AI system checks, so it behaves like the rest of the app. It fixes
+the actual problem (no question leaves Sure if you said No AI), it only touches Zakat code, and
+it's easy to review.
 
-## Why I chose this fix
+For someone with AI off, nothing important breaks. Their Zakat amount is still calculated,
+because that part never used AI. If the rulebook can't answer something, they're told to ask a
+scholar instead.
 
-**The option I didn't take: plugging web search into upstream's AI layer.** It sounds like the
-"proper" fix, but that layer only switches a feature on if the server has a model with the
-right abilities, and its list of abilities (`tools`, `streaming`, `embedding`, …) has no way to
-describe "search Google". Registered there, the web search would have been marked unavailable
-for **everyone**. Making it work would mean adding a new ability and a Gemini connection to
-upstream's core AI code, which is provider work in code I don't own, and closer to a new
-feature than a fix.
+## What's still not perfect
 
-**The option I took: check the user's AI switch where the tool list is built.** It:
-
-- fixes the real harm: no question leaves Sure for a user who said No AI;
-- uses the same rule the AI layer itself uses for per-user features (`Ai::Consent` checks
-  `users.ai_enabled`), so the behaviour matches the rest of the app;
-- touches only Zakat lines, which keeps future merges from upstream easy;
-- is small enough to review in a few minutes, with tests that prove it.
-
-**What a user notices.** With AI off, the Zakat amount still works, because it's calculated from
-fixed rules with no AI. If the rulebook can't answer a question, the user is pointed to a
-scholar instead of to Google.
-
-## Known limits
-
-- Web search still uses its own Gemini key rather than the provider the admin chose, and its
-  usage isn't recorded with the rest of AI usage. If upstream's AI layer gains a web-search
-  ability, the tool should move onto it.
-- The check uses the user's own switch. Upstream's household-level consent is for background AI
-  features, and web search only runs when a person asks a question, so the user's switch is the
-  right level.
+The web search still uses its own Google key instead of the AI provider the admin picked, and
+its usage isn't counted with the rest of the app's AI usage. If Sure's AI system ever learns
+about web search, this tool should move over to it.
