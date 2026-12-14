@@ -211,7 +211,9 @@ module ApplicationHelper
 
     tracker = Zakat::Tracker.new(Current.user)
     cycle = tracker.open_cycle
-    amount = cycle && (cycle.due? ? tracker.due_amount : tracker.expected_on(cycle))
+    # Same figures as the Zakat page: what is still to pay after Zakat already given, and for a
+    # year still running, what is left after any paid ahead.
+    amount = cycle && (cycle.due? ? tracker.remaining_due : [ tracker.expected_on(cycle) - tracker.advance_credit, 0.to_d ].max)
     return nil unless amount&.positive?
 
     [ Money.new(amount, tracker.calculator.currency), cycle ]

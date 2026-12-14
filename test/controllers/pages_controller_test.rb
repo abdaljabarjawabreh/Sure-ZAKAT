@@ -193,7 +193,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   test "Zakat due is its own dashboard section, first, and not inside the balance sheet" do
     @user.update_zakat_preferences(enabled: true)
     Zakat::Tracker.any_instance.stubs(:open_cycle).returns(stub(due?: true, ends_on: Date.current))
-    Zakat::Tracker.any_instance.stubs(:due_amount).returns(1234.to_d)
+    Zakat::Tracker.any_instance.stubs(:remaining_due).returns(1234.to_d)
 
     get root_path
 
@@ -201,6 +201,29 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "zakat", css_select("section[data-section-key]").first["data-section-key"]
     assert_select "section[data-section-key='zakat'] a[href='#{zakat_path}']", text: /#{I18n.t("zakat.dashboard.title")}/
     assert_select "section[data-section-key='balance_sheet'] a[href='#{zakat_path}']", count: 0
+  end
+
+  test "the Zakat section shows what is still to pay, to the cent, not the amount before payments" do
+    @user.update_zakat_preferences(enabled: true)
+    Zakat::Tracker.any_instance.stubs(:open_cycle).returns(stub(due?: true, ends_on: Date.current))
+    Zakat::Tracker.any_instance.stubs(:due_amount).returns(250.to_d)
+    Zakat::Tracker.any_instance.stubs(:remaining_due).returns(BigDecimal("150.50"))
+
+    get root_path
+
+    assert_select "[data-testid='dashboard-zakat']", text: /150\.50/
+    assert_select "[data-testid='dashboard-zakat']", text: /250/, count: 0
+  end
+
+  test "an estimate for a running year is reduced by Zakat paid ahead" do
+    @user.update_zakat_preferences(enabled: true)
+    Zakat::Tracker.any_instance.stubs(:open_cycle).returns(stub(due?: false, ends_on: Date.current + 30))
+    Zakat::Tracker.any_instance.stubs(:expected_on).returns(250.to_d)
+    Zakat::Tracker.any_instance.stubs(:advance_credit).returns(100.to_d)
+
+    get root_path
+
+    assert_select "[data-testid='dashboard-zakat']", text: /150/
   end
 
   test "the Zakat section is left out when Zakat is off or nothing is due" do
