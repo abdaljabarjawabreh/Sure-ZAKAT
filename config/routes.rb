@@ -511,7 +511,6 @@ Rails.application.routes.draw do
     get :why
     get :scenario
     get :calendar
-    post :pay
     post :pay_crop
     get :donation
     post :donate

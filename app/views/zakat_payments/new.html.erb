@@ -15,7 +15,6 @@
         <%= form.select :payment_method, ZakatPayment::METHODS.map { |m| [ t("zakat.payment_methods.#{m}"), m ] }, { label: t(".method") } %>
         <%= form.text_field :note, label: t("zakat.note"), maxlength: 200 %>
         <p class="text-xs text-secondary"><%= t(".delay_note") %></p>
-        <%= render "zakat/intention" %>
         <%= form.submit t(".submit") %>
       <% end %>
     </div>

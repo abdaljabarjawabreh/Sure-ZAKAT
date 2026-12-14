@@ -199,6 +199,14 @@ class Zakat::Calculator
     cash + other
   end
 
+  # What a bank-type account adds to cash. Cash in hand can't be below zero, unlike
+  # an overdraft, so a Cash account that went negative only means cash that was never
+  # added to it (Zakat paid in cash is recorded there): it counts as nothing, and
+  # doesn't lower the Zakat on the rest.
+  def deposit_counted(account, balance)
+    account.subtype == "cash" ? [ balance, 0.to_d ].max : balance
+  end
+
   # [cash-like, other, trade goods]: the cash part includes debts (negative).
   # Trade goods are part of `other`.
   def component_parts(account, balance, cash_balance)
@@ -206,7 +214,7 @@ class Zakat::Calculator
     cash = other = trade = 0.to_d
     case account.accountable_type
     when "Depository"
-      cash = balance if account.classification == "asset"
+      cash = deposit_counted(account, balance) if account.classification == "asset"
     when "Investment"
       if balance_only?(account)
         other = trade = account.accountable.zakat_purpose == "trading" ? balance : 0
@@ -374,7 +382,7 @@ class Zakat::Calculator
     @crop_payments = @harvests = nil
     user.zakat_kind_payments.create!(
       kind: "crop", category: "crops", name: harvest.account.name, quantity: harvest.kg, irrigation: harvest.irrigation,
-      account: harvest.account, harvested_on: harvest.harvested_on, due: { "kg" => harvest.due_kg.to_s }, paid_on: Date.current, ends_on: year_end(Date.current), intention: true
+      account: harvest.account, harvested_on: harvest.harvested_on, due: { "kg" => harvest.due_kg.to_s }, paid_on: Date.current, ends_on: year_end(Date.current)
     )
   end
 
@@ -384,7 +392,7 @@ class Zakat::Calculator
   def line_items(key)
     items = case key.to_sym
     when :cash
-      (of_type("Depository").map { |a| [ a.name, convert(a.balance, a.currency) ] } +
+      (of_type("Depository").map { |a| [ a.name, convert(deposit_counted(a, a.balance), a.currency) ] } +
         of_type("Investment").reject { |a| balance_only?(a) }.map { |a| [ a.name, convert(a.cash_balance, a.currency) ] } +
         [ [ I18n.t("zakat.wealth.interest"), -interest_excluded ] ])
     when :trading_stocks
@@ -547,7 +555,7 @@ class Zakat::Calculator
     # --- Lines ---
 
     def gross_cash
-      @gross_cash ||= of_type("Depository").sum { |a| convert(a.balance, a.currency) } +
+      @gross_cash ||= of_type("Depository").sum { |a| convert(deposit_counted(a, a.balance), a.currency) } +
                       of_type("Investment").reject { |a| balance_only?(a) }.sum { |a| convert(a.cash_balance, a.currency) } + @cash_change
     end
 

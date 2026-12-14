@@ -23,6 +23,15 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
     assert_equal 0, calc.money_due
   end
 
+  test "a Cash account below zero counts as nothing, a bank account below zero still lowers wealth" do
+    cash(10_000)
+    @family.accounts.create!(name: "Wallet", balance: -300, currency: @family.currency, accountable: Depository.new(subtype: "cash"), owner: @user)
+    assert_equal 10_000, calc.send(:gross_cash)
+
+    @family.accounts.create!(name: "Overdrawn", balance: -300, currency: @family.currency, accountable: Depository.new(subtype: "checking"), owner: @user)
+    assert_equal 9_700, Zakat::Calculator.new(@user).send(:gross_cash)
+  end
+
   test "the Gregorian calendar uses its own year and rate" do
     @user.update_zakat_preferences(calendar: "gregorian")
     cash(10_000)

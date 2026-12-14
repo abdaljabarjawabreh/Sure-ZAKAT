@@ -345,7 +345,7 @@ class Zakat::Tracker
         payment_record(payment, part)
       end
       if amount.positive?
-        rest = @user.zakat_payments.create!(status: "paid", amount: amount, applied: amount, currency: calculator.currency, paid_on: Date.current, recipient: recipient, intention: true)
+        rest = @user.zakat_payments.create!(status: "paid", amount: amount, applied: amount, currency: calculator.currency, paid_on: Date.current, recipient: recipient)
         used << payment_record(rest, amount)
       end
       used

@@ -2,7 +2,6 @@ class ZakatDependantsController < ApplicationController
   include ZakatEnabled
   require_zakat_flag :family
 
-  before_action :require_intention!, only: :pay
   before_action :set_dependant, only: %i[edit update destroy pay archive]
 
   def new

@@ -77,7 +77,7 @@ class Zakat::Fitr
       chosen.each do |person|
         @user.zakat_fitr_payments.create!(
           person_key: person.key, name: person.name, hijri_year: hijri_year, staple: staple, kilos: kilos_each,
-          paid_value: value_each, currency: currency, paid_on: @today, intention: true
+          paid_value: value_each, currency: currency, paid_on: @today
         )
       end
       @people = nil

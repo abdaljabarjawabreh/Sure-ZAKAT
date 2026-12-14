@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3365,7 +3365,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.date "paid_on", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.boolean "intention", default: false, null: false
     t.index ["user_id", "hijri_year", "person_key"], name: "index_zakat_fitr_payments_one_per_person", unique: true
     t.index ["user_id"], name: "index_zakat_fitr_payments_on_user_id"
   end
@@ -3413,7 +3412,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.date "ends_on", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.boolean "intention", default: false, null: false
     t.uuid "zakat_herd_year_id"
     t.string "recipient"
     t.string "recipient_category"
@@ -3450,7 +3448,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.string "note"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.boolean "intention", default: false, null: false
     t.index ["user_id", "status"], name: "index_zakat_payments_on_user_id_and_status"
     t.index ["user_id"], name: "index_zakat_payments_on_user_id"
     t.index ["zakat_dependant_id"], name: "index_zakat_payments_on_zakat_dependant_id"

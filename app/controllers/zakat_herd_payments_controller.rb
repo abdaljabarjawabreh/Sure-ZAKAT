@@ -3,7 +3,6 @@ class ZakatHerdPaymentsController < ApplicationController
   include ZakatEnabled
   require_zakat_flag :livestock
 
-  before_action :require_intention!, only: :create
   before_action :set_herd
 
   def new

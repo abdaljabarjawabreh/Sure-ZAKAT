@@ -124,6 +124,7 @@ class Account::ProviderImportAdapter
       if entry.new_record? && allow_heuristic_matching
         scheduled = find_scheduled_transaction(date: date, amount: amount, currency: currency)
         duplicate = find_duplicate_transaction(date: date, amount: amount, currency: currency) unless scheduled
+        duplicate ||= find_zakat_payment(date: date, amount: amount, currency: currency) unless scheduled
 
         if scheduled
           # A bill or paycheck the user entered ahead of time has now been
@@ -898,6 +899,24 @@ class Account::ProviderImportAdapter
       .where(entryable_type: "Transaction", external_id: nil, amount: amount, currency: currency)
       .where(date: (date - date_window.days)..(date + date_window.days))
       .where("entries.created_at < entries.date")
+      .to_a
+      .min_by { |entry| [ (entry.date - date).abs, entry.created_at ] }
+  end
+
+  # Finds the expense recorded for a Zakat payment (Zakat::Donation) that the bank has now
+  # booked. Like a scheduled bill, the user recorded it before the bank did, and the booking
+  # often falls a day or more away from the day they paid, so it allows the same few days
+  # either side. Only those entries qualify, and the exact amount and currency are required.
+  #
+  # @return [Entry, nil] the closest-dated match, or nil
+  def find_zakat_payment(date:, amount:, currency:, date_window: SCHEDULED_MATCH_WINDOW_DAYS)
+    date = Date.parse(date.to_s) unless date.is_a?(Date)
+
+    account.entries
+      .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id AND entries.entryable_type = 'Transaction'")
+      .where(external_id: nil, amount: amount, currency: currency, excluded: false, parent_entry_id: nil)
+      .where(date: (date - date_window.days)..(date + date_window.days))
+      .where("transactions.extra @> ?", { Zakat::PAYMENT_MARKER => true }.to_json)
       .to_a
       .min_by { |entry| [ (entry.date - date).abs, entry.created_at ] }
   end

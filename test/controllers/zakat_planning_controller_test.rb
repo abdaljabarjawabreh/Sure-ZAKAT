@@ -75,18 +75,18 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     get new_zakat_payment_path
     assert_response :success
 
-    post zakat_payments_path, params: { intention: "1", zakat_payment: { amount: "90", status: "planned", date: Date.current + 1, instalments: "3", recipient: "Charity" } }
+    post zakat_payments_path, params: { zakat_payment: { amount: "90", status: "planned", date: Date.current + 1, instalments: "3", recipient: "Charity" } }
     assert_redirected_to zakat_path(tab: "payments")
     assert_equal 3, @user.zakat_payments.planned.count
 
     payment = @user.zakat_payments.planned.order(:planned_on).first
-    post pay_zakat_payment_path(payment), params: { intention: "1" }
+    post pay_zakat_payment_path(payment)
     assert payment.reload.paid?
 
     delete zakat_payment_path(payment)
     assert_equal 2, @user.zakat_payments.count
 
-    post zakat_payments_path, params: { intention: "1", zakat_payment: { amount: "-1", status: "paid", date: Date.current } }
+    post zakat_payments_path, params: { zakat_payment: { amount: "-1", status: "paid", date: Date.current } }
     assert_response :unprocessable_entity
   end
 
@@ -106,14 +106,14 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "input[name='animals[sheep]'][value='2']"
 
-    post zakat_herd_payments_path, params: { intention: "1", year_id: year.id, animals: { sheep: 1 }, recipient: "Village" }
+    post zakat_herd_payments_path, params: { year_id: year.id, animals: { sheep: 1 }, recipient: "Village" }
     assert_redirected_to zakat_path(tab: "animals")
     assert_equal "due", year.reload.status
 
-    post zakat_herd_payments_path, params: { intention: "1", year_id: year.id, animals: { sheep: 5 } }
+    post zakat_herd_payments_path, params: { year_id: year.id, animals: { sheep: 5 } }
     assert flash[:alert].present?
 
-    post zakat_herd_payments_path, params: { intention: "1", year_id: year.id, animals: { sheep: 1 } }
+    post zakat_herd_payments_path, params: { year_id: year.id, animals: { sheep: 1 } }
     assert_equal "paid", year.reload.status
   end
 
@@ -128,10 +128,10 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     get new_zakat_herd_payment_path(year_id: year.id)
     assert_select "select[name=give_as]"
 
-    post zakat_herd_payments_path, params: { intention: "1", year_id: year.id, animals: { sheep: 2 }, give_as: "value", prices: { sheep: "" } }
+    post zakat_herd_payments_path, params: { year_id: year.id, animals: { sheep: 2 }, give_as: "value", prices: { sheep: "" } }
     assert_equal "Enter a price for each animal to give its value in money.", flash[:alert]
 
-    post zakat_herd_payments_path, params: { intention: "1", year_id: year.id, animals: { sheep: 2 }, give_as: "value", prices: { sheep: "160" } }
+    post zakat_herd_payments_path, params: { year_id: year.id, animals: { sheep: 2 }, give_as: "value", prices: { sheep: "160" } }
     assert_equal 320, @user.zakat_kind_payments.sole.paid_value
     assert_equal "paid", year.reload.status
 
@@ -160,7 +160,7 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=checkbox][checked][value='#{@cash.id}']"
 
     get zakat_path(tab: "family")
-    post pay_zakat_dependant_path(person), params: { intention: "1" }
+    post pay_zakat_dependant_path(person)
     assert_equal 250, person.zakat_cycles.paid.sole.paid_amount
     assert_empty @user.zakat_cycles.paid
 
@@ -178,7 +178,7 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
 
   test "marks Zakat al-Fitr as paid and undoes it" do
     @user.zakat_dependants.create!(name: "Omar", relation: "child")
-    post zakat_fitr_payments_path, params: { intention: "1" }
+    post zakat_fitr_payments_path
     assert_equal 2, @user.zakat_fitr_payments.count
     delete zakat_fitr_payment_path("self")
     assert_equal 1, @user.zakat_fitr_payments.count
@@ -190,9 +190,9 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     payment = other.zakat_payments.create!(status: "planned", amount: 5, currency: "USD", planned_on: Date.current)
     year = other.zakat_herd_years.create!(category: "sheep", status: "due", started_on: Date.current - 354, ends_on: Date.current, anchor_on: Date.current - 354, due: { "sheep" => 1 })
 
-    [ -> { get edit_zakat_dependant_path(person) }, -> { delete zakat_dependant_path(person) }, -> { post pay_zakat_dependant_path(person), params: { intention: "1" } },
-      -> { post pay_zakat_payment_path(payment), params: { intention: "1" } }, -> { delete zakat_payment_path(payment) },
-      -> { post zakat_herd_payments_path, params: { intention: "1", year_id: year.id, animals: { sheep: 1 } } } ].each do |request|
+    [ -> { get edit_zakat_dependant_path(person) }, -> { delete zakat_dependant_path(person) }, -> { post pay_zakat_dependant_path(person) },
+      -> { post pay_zakat_payment_path(payment) }, -> { delete zakat_payment_path(payment) },
+      -> { post zakat_herd_payments_path, params: { year_id: year.id, animals: { sheep: 1 } } } ].each do |request|
       request.call
       assert_response :not_found
     end
@@ -218,7 +218,7 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     get new_zakat_herd_payment_path(year_id: year.id)
     assert_select "input[type=radio][name=form]", 2
 
-    post zakat_herd_payments_path, params: { intention: "1", year_id: year.id, form: "1", animals: { hiqqa: 4, bint_labun: 5 } }
+    post zakat_herd_payments_path, params: { year_id: year.id, form: "1", animals: { hiqqa: 4, bint_labun: 5 } }
     assert_equal({ "bint_labun" => 5 }, @user.zakat_kind_payments.sole.due)
     assert_equal "paid", year.reload.status
     assert_equal({ "bint_labun" => 5 }, year.due)

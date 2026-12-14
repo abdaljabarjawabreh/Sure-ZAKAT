@@ -1825,6 +1825,44 @@ class Account::ProviderImportAdapterTest < ActiveSupport::TestCase
     end
   end
 
+  test "claims the expense recorded for a Zakat payment when the bank books it a few days later" do
+    paid = create_zakat_payment(date: 3.days.ago.to_date, amount: 250)
+
+    assert_no_difference "@account.entries.count" do
+      entry = @adapter.import_transaction(external_id: "bank_zakat_1", amount: 250, currency: "USD", date: Date.current, name: "TRANSFER", source: "enable_banking")
+
+      assert_equal paid.id, entry.id
+      assert_equal "bank_zakat_1", entry.external_id
+      assert_equal "Zakat: Local committee", entry.name, "keeps the Zakat name"
+      assert_equal "Zakat", entry.entryable.category.name, "keeps the Zakat category"
+    end
+
+    again = @adapter.import_transaction(external_id: "bank_zakat_1", amount: 250, currency: "USD", date: Date.current, name: "TRANSFER", source: "enable_banking")
+    assert_equal paid.id, again.id, "importing it again does not add it either"
+  end
+
+  test "does not claim a Zakat payment for a different amount, a far date or an entry that is not Zakat" do
+    paid = create_zakat_payment(date: 3.days.ago.to_date, amount: 250)
+    plain = create_user_entered_transaction(date: Date.current, amount: 90, name: "Lunch")
+
+    [ [ 251, Date.current ], [ 250, 20.days.from_now.to_date ], [ 90, Date.current ] ].each_with_index do |(amount, date), index|
+      entry = @adapter.import_transaction(external_id: "bank_other_#{index}", amount: amount, currency: "USD", date: date, name: "Shop", source: "enable_banking")
+      assert_not_includes [ paid.id ], entry.id
+      assert_nil paid.reload.external_id
+    end
+    assert_equal plain.id, @account.entries.find_by(external_id: "bank_other_2").id, "exact matches work as before"
+  end
+
+  test "a Zakat payment is claimed once, by the closest booking" do
+    paid = create_zakat_payment(date: Date.current, amount: 250)
+
+    first = @adapter.import_transaction(external_id: "bank_a", amount: 250, currency: "USD", date: Date.current, name: "A", source: "enable_banking")
+    second = @adapter.import_transaction(external_id: "bank_b", amount: 250, currency: "USD", date: Date.current, name: "B", source: "enable_banking")
+
+    assert_equal paid.id, first.id
+    assert_not_equal paid.id, second.id
+  end
+
   test "claims a transaction entered ahead of time when the provider books it a few days off" do
     expected_date = 2.days.ago.to_date
     scheduled_entry = travel_to(10.days.ago) { create_user_entered_transaction(date: expected_date, amount: 200, name: "Gas bill") }
@@ -3047,6 +3085,14 @@ class Account::ProviderImportAdapterTest < ActiveSupport::TestCase
 
     # Locked and user-modified, the way TransactionsController#create leaves a
     # transaction the user typed in.
+    def create_zakat_payment(date:, amount:)
+      category = @family.categories.find_or_create_by!(name: "Zakat") { |c| c.color = "#805dee"; c.lucide_icon = "hand-heart" }
+      @account.entries.create!(
+        date: date, amount: amount, currency: "USD", name: "Zakat: Local committee", user_modified: true,
+        entryable: Transaction.new(category: category, extra: { Zakat::PAYMENT_MARKER => true })
+      )
+    end
+
     def create_user_entered_transaction(date:, amount:, name:)
       entry = @account.entries.create!(date: date, amount: amount, currency: "USD", name: name, entryable: Transaction.new)
       entry.lock_saved_attributes!

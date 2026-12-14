@@ -1,7 +1,6 @@
 class ZakatPaymentsController < ApplicationController
   include ZakatEnabled
   require_zakat_flag :planning
-  before_action :require_intention!, only: :pay
 
   before_action :set_tracker, only: %i[new create pay]
   before_action :set_payment, only: %i[pay destroy]
@@ -12,7 +11,7 @@ class ZakatPaymentsController < ApplicationController
   end
 
   def create
-    @form = build_form(form_params.merge(intention: intention?))
+    @form = build_form(form_params)
     if @form.save
       redirect_to zakat_path(tab: "payments"), notice: t(".saved")
     else
@@ -30,7 +29,7 @@ class ZakatPaymentsController < ApplicationController
       error = Zakat::PaymentForm.advance_error(@tracker, @tracker.calculator.convert(@payment.amount, @payment.currency))
       next if error
 
-      @payment.update!(status: "paid", paid_on: Date.current, intention: true)
+      @payment.update!(status: "paid", paid_on: Date.current)
       @tracker.refresh!
     end
     redirect_to zakat_path(tab: "payments"), error ? { alert: error } : { notice: t(".paid") }

@@ -83,24 +83,16 @@ class ZakatFlagsTest < ActionDispatch::IntegrationTest
     assert_equal 1, person.zakat_payments.count
   end
 
-  test "no pay request is accepted without the intention" do
-    @user.update_zakat_preferences(planning_enabled: true, family_enabled: true, crops_enabled: true)
-    cash = @family.accounts.create!(name: "Cash", balance: 10_000, currency: @family.currency, owner: @user, accountable: Depository.new)
-    farm = asset(zakat_category: "crops", zakat_quantity: 1_000, zakat_irrigation: "rain", zakat_harvested_on: Date.current)
+  test "planning requests are refused while planning is switched off" do
     get zakat_path
     planned = @user.zakat_payments.create!(status: "planned", amount: 5, currency: @family.currency, planned_on: Date.current)
 
-    assert_no_difference [ "ZakatPayment.paid.count", "ZakatKindPayment.count", "ZakatFitrPayment.count" ] do
-      post pay_zakat_path
-      post pay_crop_zakat_path(account_id: farm.id)
-      post donate_zakat_path, params: { recipient: "X", account_id: cash.id }
+    assert_no_difference [ "ZakatPayment.paid.count", "ZakatFitrPayment.count" ] do
       post pay_zakat_payment_path(planned)
-      post zakat_fitr_payments_path
+      assert_response :not_found
       post zakat_payments_path, params: { zakat_payment: { amount: 10, status: "paid", date: Date.current } }
+      assert_response :not_found
     end
-
-    post pay_zakat_path, params: { intention: "1" }
-    assert @user.zakat_payments.paid.sole.intention?
   end
 
   private

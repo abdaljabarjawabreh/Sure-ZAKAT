@@ -38,7 +38,6 @@
         <% end %>
         <%= render "zakat/recipient_fields", form: form %>
         <%= form.text_field :note, label: t("zakat.note"), maxlength: 200 %>
-        <%= render "zakat/intention", required: true %>
         <%= form.submit t("zakat.show.pay") %>
       <% end %>
     <% end %>

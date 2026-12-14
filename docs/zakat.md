@@ -67,7 +67,7 @@ Each part below has its own switch in **Settings > Preferences > Zakat experimen
 - A replay keeps the record of an unpaid year that starts on the same day again and updates it in place, so its id stays; years not found again are removed. A recorded payment still closes the year with its own start date, else the oldest due one.
 - When past daily balances, the settings, gold or silver items, rent, stock purposes, exchange rates, animals or crops change, every unpaid year is worked out again. Paid years are kept. Changing the calendar or typing a metal price does not trigger this.
 - The year of a lot ends with that day's spending already taken off: a withdrawal on the day a year ends lowers what that year is paid on.
-- Marking as paid records what contributed. Money paid on **early** is left out until the paid year's end date, and only while it is still held: the amount left out is the smaller of what was paid on and the lowest wealth since the payment. Paying a completed year leaves nothing out. A year opened by today's payment cannot be paid the same day.
+- Paying records what contributed. Money paid on **early** is left out until the paid year's end date, and only while it is still held: the amount left out is the smaller of what was paid on and the lowest wealth since the payment. Paying a completed year leaves nothing out. A year opened by today's payment cannot be paid the same day.
 
 ## Animals
 
@@ -84,10 +84,12 @@ Each part below has its own switch in **Settings > Preferences > Zakat experimen
 - A payment (`ZakatPayment`) is planned or already given, in money or goods, with an optional recipient. Instalments are monthly payments of equal parts.
 - Payments given are a credit. Completed years are closed with it, oldest first, once it covers one in full. What is left over counts towards the next year end.
 - Paying more than is due follows the school's limit on early payment, and needs the nisab to be owned.
-- "Pay Zakat" and "Mark as paid" record only what is left after the credit.
+- "Pay Zakat" records only what is left after the credit.
 - A payment that already closed a year cannot be removed.
-- Every payment asks the owner to confirm the intention (niyyah) and stores it.
-- The recipient is free text. "Pay" records the payment in Sure; it transfers no money.
+- "Pay Zakat" asks who the Zakat is for and where it was paid from: one of the owner's bank accounts, or Cash. Either way it adds an expense in the "Zakat" category and closes the year, together or not at all. The recipient is free text. It records the payment in Sure; it transfers no money.
+- Cash is recorded in a Cash account, created the first time. Cash in hand cannot be below zero, so a Cash account that went negative counts as nothing in the Zakat figures instead of lowering them.
+- When a bank import later brings the same payment (same account and amount, booked within 7 days of it), Sure links it to the Zakat expense instead of adding a second one, and keeps its Zakat label and category.
+- Nothing asks the owner to tick a confirmation of the intention (niyyah), and none is stored. The rules file (`docs/zakat/ZAKAT_INDIVIDUAL_RULES_EN_v5.md`, sections 12.5 and 15.2) still lists the intention as a condition of Zakat and recommends a required field.
 
 ## What if
 

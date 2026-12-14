@@ -164,17 +164,14 @@
                 </div>
               <% end %>
               <% if cycle && @can_pay %>
-                <div class="space-y-2">
-                  <%= render "zakat/pay_form", url: pay_zakat_path, label: t(".pay"),
-                        hint: t(cycle.due? ? ".pay_confirm_due" : ".pay_confirm_body", amount: money.(@tracker.payable_remaining, precision: 2), date: format_date(cycle.ends_on)) %>
-                  <%= render DS::Link.new(
-                        text: t(".donate"),
-                        icon: "hand-heart",
-                        href: donation_zakat_path,
-                        frame: :modal,
-                        full_width: true
-                      ) %>
-                </div>
+                <%= render DS::Link.new(
+                      text: t(".donate"),
+                      icon: "hand-heart",
+                      href: donation_zakat_path,
+                      variant: :primary,
+                      frame: :modal,
+                      full_width: true
+                    ) %>
                 <p class="text-xs text-secondary"><%= t(".donate_hint") %></p>
               <% elsif cycle && !calc.rules.early_payment_allowed?(cycle.days_left) %>
                 <%= render DS::Alert.new(message: t(".pay_too_early", days: calc.rules.early_payment_days), variant: :info) %>

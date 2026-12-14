@@ -8,7 +8,6 @@ class ZakatController < ApplicationController
   WHY_FLAGS = { "livestock" => "livestock", "crops" => "crops", "fitr" => "family" }.freeze
 
   require_zakat_flag :planning, only: %i[scenario calendar]
-  before_action :require_intention!, only: %i[pay donate pay_crop]
 
   def show
     @calculator = Zakat::Calculator.new(Current.user)
@@ -79,17 +78,6 @@ class ZakatController < ApplicationController
     send_data Zakat::Schedule.new(Current.user, tracker: tracker).to_ical, filename: "zakat.ics", type: "text/calendar", disposition: "attachment"
   end
 
-  # Marks the Zakat on the cycles that can be paid now as paid.
-  def pay
-    tracker = Zakat::Tracker.new(Current.user)
-    tracker.refresh!
-    if tracker.pay!
-      redirect_to zakat_path(tab: "logs"), notice: t(".paid")
-    else
-      redirect_to zakat_path, alert: t(".nothing_due")
-    end
-  end
-
   # The "Pay Zakat" dialog: pick an organisation and the account to pay from.
   def donation
     calculator = Zakat::Calculator.new(Current.user)
@@ -98,10 +86,13 @@ class ZakatController < ApplicationController
     @amount = tracker.payable_remaining
     @currency = calculator.currency
     @accounts = Zakat::Donation.accounts_for(Current.user, @currency).order(:name)
+    # Paying in cash is offered until there is a Cash account to choose from the list.
+    @cash_option = Zakat::Donation.cash_accounts_for(Current.user, @currency).none?
+    @cycle = tracker.open_cycle
     redirect_to zakat_path, alert: t("zakat.pay.nothing_due") unless @amount.positive?
   end
 
-  # Records the Zakat as paid to the named recipient, from the chosen account.
+  # Records the Zakat as paid to the named recipient, from the chosen account or in cash.
   def donate
     result = Zakat::Donation.new(
       user: Current.user, recipient: params[:recipient], account_id: params[:account_id], note: params[:note]

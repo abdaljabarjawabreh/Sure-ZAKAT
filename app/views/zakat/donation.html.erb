@@ -5,6 +5,9 @@
       <div class="rounded-lg bg-container-inset p-3">
         <p class="text-xs text-secondary"><%= t(".amount") %></p>
         <p class="text-2xl font-semibold text-primary privacy-sensitive"><%= format_money(Money.new(@amount, @currency)) %></p>
+        <% if @cycle %>
+          <p class="text-xs text-secondary mt-1 privacy-sensitive"><%= t(@cycle.due? ? ".confirm_due" : ".confirm_early", amount: format_money(Money.new(@amount, @currency)), date: format_date(@cycle.ends_on)) %></p>
+        <% end %>
       </div>
 
       <div>
@@ -19,19 +22,19 @@
 
       <div>
         <%= label_tag :account_id, t(".account"), class: "text-sm font-medium text-primary block mb-1" %>
-        <% if @accounts.empty? %>
-          <p class="text-sm text-secondary"><%= t(".no_accounts", currency: @currency) %></p>
-        <% else %>
-          <%= select_tag :account_id, options_for_select(@accounts.map { |a| [ "#{a.name} (#{format_money(a.balance_money)})", a.id ] }), class: "form-field__input w-full", required: true %>
+        <% options = @accounts.map { |a| [ "#{a.name} (#{format_money(a.balance_money)})", a.id ] } %>
+        <% options << [ t(".cash"), Zakat::Donation::CASH ] if @cash_option %>
+        <%= select_tag :account_id, options_for_select(options), class: "form-field__input w-full", required: true %>
+        <% if @cash_option %>
+          <p class="text-xs text-secondary mt-1"><%= t(".cash_hint") %></p>
         <% end %>
       </div>
 
       <p class="text-xs text-secondary"><%= t(".note") %></p>
-      <%= render "zakat/intention", required: true %>
 
       <div class="flex justify-end gap-2 pt-1">
         <%= render DS::Button.new(text: t(".cancel"), variant: :ghost, type: "button", data: { action: "DS--dialog#close" }) %>
-        <%= f.submit t(".confirm"), disabled: @accounts.empty?, class: "cursor-pointer bg-inverse text-inverse rounded-lg px-4 py-2 text-sm font-medium hover:bg-inverse-hover disabled:opacity-50 disabled:cursor-not-allowed" %>
+        <%= f.submit t(".confirm"), class: "cursor-pointer bg-inverse text-inverse rounded-lg px-4 py-2 text-sm font-medium hover:bg-inverse-hover" %>
       </div>
     <% end %>
   <% end %>

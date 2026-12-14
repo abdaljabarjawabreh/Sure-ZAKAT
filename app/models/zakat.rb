@@ -1,6 +1,10 @@
 module Zakat
   PURPOSES = %w[personal rental for_sale].freeze
 
+  # Set in the `extra` of the expense recorded for a Zakat payment (Zakat::Donation), so a bank
+  # import of the same payment can be linked to it instead of added twice.
+  PAYMENT_MARKER = "zakat_payment".freeze
+
   # Experimental parts, each off until turned on in Settings > Preferences. Off
   # hides it and leaves its amounts out; the records are kept.
   FLAGS = %w[family livestock crops planning assistant reminders].freeze

@@ -14,13 +14,6 @@ module ZakatEnabled
   end
 
   private
-    # Zakat is only Zakat when it is meant as such: every pay action asks.
-    def intention? = params[:intention] == "1"
-
-    def require_intention!
-      redirect_back_or_to zakat_path, alert: t("zakat.intention_required") unless intention?
-    end
-
     def require_zakat_enabled!
       redirect_to settings_preferences_path unless Current.user.zakat_enabled?
     end

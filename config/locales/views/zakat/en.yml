@@ -54,13 +54,13 @@ en:
       counter: "Step %{current} of %{total}"
       welcome:
         title: "Welcome to your Zakat page"
-        body: "This page keeps track of your Zakat. The Overview tab shows where you stand now. The Animals tab has a card for each kind, with its own nisab and year. Payments, What if and Family help you plan, and the Logs tab keeps everything you have marked as paid. Let's go through each part."
+        body: "This page keeps track of your Zakat. The Overview tab shows where you stand now. The Animals tab has a card for each kind, with its own nisab and year. Payments, What if and Family help you plan, and the Logs tab keeps everything you have paid. Let's go through each part."
       days:
         title: "Days left"
         body: "The Hawl is the year your wealth must stay at or above the nisab before Zakat is due. The ring shows how much of the year has passed, with the days left, and the dates it started and ends. Your school decides what happens if you dip below the nisab, and whether each amount you receive has its own year."
       amount:
         title: "Zakat to pay"
-        body: "The Zakat on your money now, with any animals or crops owed in kind. Mark as paid records it in the Logs tab and leaves that money out of the next calculation until its year would have ended. How early you may pay depends on your school."
+        body: "The Zakat on your money now, with any animals or crops owed in kind. Pay Zakat records it as an expense and in the Logs tab, and leaves that money out of the next calculation until its year would have ended. How early you may pay depends on your school."
       settings:
         title: "Nisab and year settings"
         body: "Choose what the nisab is measured by, set your own metal prices, pick the Hijri or Gregorian year, and decide how debts, interest and cryptocurrency are handled. Changes save as soon as you make them."
@@ -85,7 +85,6 @@ en:
       due_now: Due now
       due_on: Due by %{date}
     pay:
-      paid: Zakat marked as paid.
       nothing_due: There is no Zakat to pay yet.
     donation:
       title: Pay Zakat
@@ -93,23 +92,25 @@ en:
       recipient: Pay to
       account: Pay from
       recipient_placeholder: Who you are giving it to
-      no_accounts: "You have no checking or savings account in %{currency} that you can pay from."
-      note: "Records the payment in Sure. It does not transfer money."
+      cash: Cash
+      cash_account_name: Cash
+      cash_hint: "Cash is recorded in a Cash account, created the first time you use it."
+      confirm_due: "%{amount} will be recorded as paid for the completed years."
+      confirm_early: "%{amount} will be recorded as paid. The money it was paid on stays out of the next calculation until %{date}."
+      note: "Adds the payment as an expense in the account you choose, or in cash, and marks the Zakat as paid. It does not transfer money."
       confirm: Record payment
       cancel: Cancel
     donate:
       paid: "Zakat recorded as paid to %{name}."
       nothing_due: There is no Zakat to pay yet.
       no_recipient: Enter who you are giving it to.
-      no_account: Choose an account to pay from.
+      no_account: Choose where you paid from.
       invalid: The payment could not be recorded. Nothing was changed.
     pay_crop:
       paid: Marked as paid.
       nothing_due: There is nothing left to pay on this.
     update:
       invalid_price: "The price was not saved. Enter a positive number, using a dot for decimals."
-    intention: I intend this payment as Zakat
-    intention_required: Confirm that you intend this payment as Zakat. Nothing was recorded.
     madhhabs:
       hanafi: Hanafi
       maliki: Maliki
@@ -294,7 +295,7 @@ en:
       kind_label: "%{name}, paid %{date}"
       lot: "Received %{started}, year ends %{ends}"
       empty_title: No payments yet
-      empty_hint: Zakat you mark as paid is kept here with everything that contributed to it.
+      empty_hint: Zakat you pay is kept here with everything that contributed to it.
       paid_on: Paid on %{date}
       year: "Year %{started} to %{ends} (%{calendar}), %{madhhab} rules"
       no_madhhab: no madhhab
@@ -730,10 +731,7 @@ en:
       expected: "Not due yet: %{amount} if nothing changes until the year ends."
       pay: Mark as paid
       donate: Pay Zakat
-      donate_hint: "Records the payment in Sure. It does not transfer money."
-      pay_confirm_title: Mark Zakat as paid?
-      pay_confirm_body: "%{amount} will be recorded as paid. The money it was paid on stays out of the next calculation until %{date}."
-      pay_confirm_due: "%{amount} will be recorded as paid for the completed years."
+      donate_hint: "Adds the payment as an expense and marks the Zakat as paid. It does not transfer money."
       year_ending: "Year ending %{date}"
       interest_matched: Transactions taken to be interest
       interest_more: "and %{count} more"

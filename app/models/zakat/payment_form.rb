@@ -14,7 +14,6 @@ class Zakat::PaymentForm
   attribute :date, :date
   attribute :instalments, :integer, default: 1
   attribute :note, :string
-  attribute :intention, :boolean
 
   attr_accessor :holder, :tracker
 
@@ -25,9 +24,6 @@ class Zakat::PaymentForm
   validate :parts_are_not_zero
   validate :paid_date_is_not_ahead
   validate :advance_is_allowed
-  # Asked when money is given; a plan is asked when it is paid. nil means the
-  # caller is not a person filling the form.
-  validate :intention_is_given, if: -> { status == "paid" && intention == false }
 
   def self.model_name = ActiveModel::Name.new(self, nil, "ZakatPayment")
 
@@ -50,7 +46,7 @@ class Zakat::PaymentForm
         day = date.advance(months: index)
         holder.zakat_payments.create!(
           status: paid ? "paid" : "planned", amount: part, currency: currency, paid_on: (day if paid), planned_on: (day unless paid),
-          recipient: recipient.presence, recipient_category: recipient_category.presence, payment_method: payment_method, note: note.presence, intention: paid && intention == true
+          recipient: recipient.presence, recipient_category: recipient_category.presence, payment_method: payment_method, note: note.presence
         )
       end
       tracker.refresh!
@@ -66,10 +62,6 @@ class Zakat::PaymentForm
     def parts
       each = Zakat.round_down(amount / instalments, currency)
       Array.new(instalments - 1, each) + [ amount - each * (instalments - 1) ]
-    end
-
-    def intention_is_given
-      errors.add(:base, I18n.t("zakat.intention_required"))
     end
 
     def parts_are_not_zero
