@@ -32,7 +32,7 @@ involved: [Discord](https://discord.gg/36ZGBsxYEK) • [Website](https://sure.am
 ## What I changed after the hackathon
 
 This fork adds a Zakat feature to Sure ([how it works](docs/zakat.md)). After the hackathon I
-looked for weak spots in it and fixed three, without adding new features:
+focused on making it easier to find and safer to use.
 
 1. **Zakat web search respects "No AI".** It could send a user's questions to Google even after
    they chose No AI. It now only runs when the user has AI turned on, and failures are logged.
@@ -40,8 +40,12 @@ looked for weak spots in it and fixed three, without adding new features:
    sheet box. It's now its own box that can be moved, hidden or collapsed like the others.
 3. **The Zakat tour opens by itself once.** New users rarely found the (?) button, so the tour
    now starts on the first visit, and the button stays for replays.
+4. **Payments match what you reviewed.** Sure shows how much you owe and how much is early.
+   It checks the figures again when you confirm, including for family members and Fitr.
+5. **Instalments and expenses stay together.** You can link a bank transaction or record the
+   amount you paid. Undo lets you correct a mistake while keeping a genuine expense.
 
-What caused each problem and why I fixed it this way: [README-UPDATE.md](README-UPDATE.md).
+[What changed and why](README-UPDATE.md)
 
 ## Backstory
 

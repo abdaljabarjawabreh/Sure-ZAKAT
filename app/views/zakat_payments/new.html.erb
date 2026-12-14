@@ -3,9 +3,12 @@
   <% dialog.with_body do %>
     <div class="space-y-3">
       <%= render "shared/form_errors", model: @form if @form.errors.any? %>
-      <%= styled_form_with model: @form, url: zakat_payments_path, class: "space-y-3" do |form| %>
+      <% precision = Money::Currency.new(@form.currency).default_precision %>
+      <%= styled_form_with model: @form, url: zakat_payments_path, class: "space-y-3",
+            data: { controller: "zakat-instalment", action: "change->zakat-instalment#refresh input->zakat-instalment#refresh",
+                    precision: precision } do |form| %>
         <%= form.select :status, ZakatPayment::STATUSES.reverse.map { |s| [ t(".statuses.#{s}"), s ] }, { label: t(".status") } %>
-        <%= form.number_field :amount, label: t(".amount", currency: @tracker.calculator.currency), required: true, min: 0, step: "any" %>
+        <%= form.number_field :amount, label: t(".amount", currency: @tracker.calculator.currency), required: true, min: 0, step: (10.to_d**(-precision)).to_s("F") %>
         <%= render "zakat/recipient_fields", form: form %>
         <div class="grid grid-cols-2 gap-3">
           <%= form.date_field :date, label: t(".date"), required: true %>
@@ -13,6 +16,26 @@
         </div>
         <p class="text-xs text-secondary"><%= t(".instalments_hint") %></p>
         <%= form.select :payment_method, ZakatPayment::METHODS.map { |m| [ t("zakat.payment_methods.#{m}"), m ] }, { label: t(".method") } %>
+        <fieldset data-zakat-instalment-target="source" class="space-y-2">
+          <% options = Zakat::PaymentExpense.accounts_for(Current.user, @form.currency).order(:name).map { |a| [ a.name, a.id ] } %>
+          <% options << [ t("zakat.donation.cash"), Zakat::PaymentExpense::CASH ] unless Zakat::PaymentExpense.cash_accounts_for(Current.user, @form.currency).exists? %>
+          <%= form.select :account_id, options, { label: t("zakat.donation.account"), include_blank: t("zakat.donation.choose_account") }, required: true %>
+          <p class="text-sm text-primary" aria-live="polite">
+            <%= t("zakat.safety.first") %> <output data-zakat-instalment-target="first"></output> <%= @form.currency %>
+          </p>
+          <% if @form.matches.present? %>
+            <fieldset data-zakat-instalment-target="matches" class="space-y-2">
+              <legend><%= t("zakat.safety.match") %></legend>
+              <% @form.matches.each do |entry| %>
+                <label class="flex gap-2"><%= form.radio_button :import_choice, entry.id, required: true %>
+                  <%= t("zakat.safety.link", name: entry.name, date: format_date(entry.date), amount: format_money(entry.amount_money)) %>
+                </label>
+              <% end %>
+              <label class="flex gap-2"><%= form.radio_button :import_choice, "new", required: true %><%= t("zakat.safety.separate") %></label>
+            </fieldset>
+          <% end %>
+          <p class="text-xs text-secondary"><%= t("zakat.safety.record_hint") %></p>
+        </fieldset>
         <%= form.text_field :note, label: t("zakat.note"), maxlength: 200 %>
         <p class="text-xs text-secondary"><%= t(".delay_note") %></p>
         <%= form.submit t(".submit") %>

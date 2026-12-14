@@ -5,6 +5,11 @@ module ZakatEnabled
   included do
     before_action :require_zakat_enabled!
 
+    rescue_from Zakat::PaymentReview::Changed do
+      tab = is_a?(ZakatPaymentsController) ? "payments" : "family"
+      redirect_to zakat_path(tab: tab), alert: t("zakat.safety.changed")
+    end
+
     rescue_from Zakat::PaymentExpense::AccountUnavailable do
       redirect_to zakat_path, alert: t("zakat.donation.account_unavailable")
     end
@@ -18,6 +23,16 @@ module ZakatEnabled
   end
 
   private
+    def show_reversal(payment, url)
+      @undo = Zakat::PaymentReversal.new(payment)
+      @url = url
+      render "zakat/reversal"
+    end
+
+    def reverse_payment(payment)
+      Zakat::PaymentReversal.new(payment).call(choice: params[:choice], token: params[:undo_token])
+    end
+
     def require_zakat_enabled!
       redirect_to settings_preferences_path unless Current.user.zakat_enabled?
     end

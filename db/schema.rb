@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3365,6 +3365,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_100000) do
     t.date "paid_on", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "entry_id"
+    t.string "expense_digest"
+    t.index ["entry_id"], name: "index_zakat_fitr_payments_on_entry_id"
     t.index ["user_id", "hijri_year", "person_key"], name: "index_zakat_fitr_payments_one_per_person", unique: true
     t.index ["user_id"], name: "index_zakat_fitr_payments_on_user_id"
   end
@@ -3448,6 +3451,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_100000) do
     t.string "note"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "entry_id"
+    t.string "expense_digest"
+    t.index ["entry_id"], name: "index_zakat_payments_on_entry_id", unique: true
     t.index ["user_id", "status"], name: "index_zakat_payments_on_user_id_and_status"
     t.index ["user_id"], name: "index_zakat_payments_on_user_id"
     t.index ["zakat_dependant_id"], name: "index_zakat_payments_on_zakat_dependant_id"
@@ -3707,11 +3713,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_100000) do
   add_foreign_key "zakat_cycles", "users"
   add_foreign_key "zakat_cycles", "zakat_dependants", on_delete: :cascade
   add_foreign_key "zakat_dependants", "users", on_delete: :cascade
+  add_foreign_key "zakat_fitr_payments", "entries", on_delete: :nullify
   add_foreign_key "zakat_fitr_payments", "users", on_delete: :cascade
   add_foreign_key "zakat_herd_years", "users", on_delete: :cascade
   add_foreign_key "zakat_kind_payments", "accounts", on_delete: :nullify
   add_foreign_key "zakat_kind_payments", "users", on_delete: :cascade
   add_foreign_key "zakat_kind_payments", "zakat_herd_years", on_delete: :nullify
+  add_foreign_key "zakat_payments", "entries", on_delete: :nullify
   add_foreign_key "zakat_payments", "users", on_delete: :cascade
   add_foreign_key "zakat_payments", "zakat_dependants", on_delete: :cascade
   add_foreign_key "zakat_reminders", "users", on_delete: :cascade

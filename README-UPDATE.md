@@ -86,10 +86,9 @@ and every payment made you tick an "I intend this as Zakat" box.
 ### What I did
 
 - **One button: Record payment.** It asks who you paid and from where: a bank account or Cash.
-  It adds an expense (category "Zakat") and marks the Zakat as paid, both or neither.
+  It saves the Zakat payment and its expense together.
 - It works the same for your own Zakat, crops, family members, Fitr and planned instalments.
-  Crops and Fitr paid as food have no money amount, so they only get logged, not added to
-  your transactions.
+  Crops, food and other goods only appear in your Zakat records.
 - If your bank later sends that payment (same account, same amount, within 7 days), Sure joins
   it to your entry instead of adding a second one.
 - Cash goes in a Cash account that Sure creates the first time. If it goes below zero, Zakat
@@ -165,3 +164,20 @@ I added a breakdown so you can check the total before recording a payment. If yo
 for completed years, pay $50 early and have already given $100, Sure shows each amount
 and the $200 expense it will record. The breakdown uses the same figures Sure checks
 when you confirm.
+
+## 9. Recording and undoing payments
+
+I found that adding an instalment as already paid reduced your Zakat but left the expense
+out of Sure. Now, if you split $300 into three payments and give the first one today, Sure
+records $100 and leaves the other two planned. If your bank already imported a possible
+match, you can choose it instead of adding a second expense. Goods don't create an expense.
+
+I linked instalments and Fitr payments to their expenses. If you made a mistake, you can
+correct the expense too. If the money really left your account, you can keep the expense.
+For example, if you recorded $50 for five people but only paid for four, undoing one
+person can bring the expense down to $40. Sure leaves bank imports and edited expenses
+untouched. It never guesses which transaction belongs to an older payment.
+
+Family payments now get the same review check as your own. For Fitr, Sure checks who
+you're paying for as well as the amount. If someone pays for one person in another tab,
+Sure asks you to review the group again before saving anything.

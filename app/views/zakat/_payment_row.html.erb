@@ -22,11 +22,10 @@
       <%= render DS::Link.new(text: t("zakat.show.donate"), href: record_zakat_path(kind: "instalment", key: payment.id), variant: :outline, size: :sm, frame: :modal) %>
     <% end %>
     <% unless payment.used? %>
-      <%= render DS::Button.new(
+      <%= render DS::Link.new(
             variant: "icon", size: "sm", icon: "trash-2",
-            href: zakat_payment_path(payment), method: :delete,
-            aria_label: t(".remove"), title: t(".remove"),
-            confirm: CustomConfirm.new(title: t(".remove_title"), body: t(".remove_body"), btn_text: t(".remove"), destructive: true)
+            href: zakat_payment_path(payment), frame: :modal,
+            aria_label: t(".remove"), title: t(".remove")
           ) %>
     <% end %>
   </div>

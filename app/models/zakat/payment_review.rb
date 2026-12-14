@@ -10,6 +10,7 @@
 # again under lock and records the payment only if the digest still matches; the browser never
 # supplies an amount.
 class Zakat::PaymentReview
+  Changed = Class.new(StandardError)
   PURPOSE = "zakat/payment_review".freeze
   TOKEN_LIFETIME = 1.hour
 

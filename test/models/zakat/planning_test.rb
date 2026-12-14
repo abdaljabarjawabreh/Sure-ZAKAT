@@ -73,7 +73,7 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
 
   test "amounts that cannot be payments are refused" do
     due_year(10_000)
-    [ { amount: 0 }, { amount: -5 }, { amount: nil }, { amount: 10, instalments: 0 }, { amount: 10, instalments: 25 },
+    [ { amount: 0 }, { amount: -5 }, { amount: "1.005" }, { amount: nil }, { amount: 10, instalments: 0 }, { amount: 10, instalments: 25 },
       { amount: 10, date: nil }, { amount: 10, date: Date.current + 1 }, { amount: BigDecimal("0.02"), instalments: 12 } ].each do |attributes|
       assert_not form(**attributes).save, attributes.inspect
     end
@@ -238,7 +238,8 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
     assert_equal [ "self" ], fitr.unpaid.map(&:key)
     assert_equal 1, fitr.pay!
     assert_equal 0, fitr.pay!
-    assert fitr.undo!(child.id)
+    undo = Zakat::PaymentReversal.new(@user.zakat_fitr_payments.find_by!(person_key: child.id))
+    assert undo.call(choice: "keep", token: undo.token)
     assert_equal [ child.id ], fitr.unpaid.map(&:key)
   end
 
@@ -415,7 +416,7 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
     def give(year, animals, **options) = Zakat::HerdTracker.new(@user).give!(year.id, animals, **options)
 
     def form(**attributes)
-      Zakat::PaymentForm.new({ amount: 10, date: Date.current }.merge(attributes)).tap do |form|
+      Zakat::PaymentForm.new({ account_id: "cash", amount: 10, date: Date.current }.merge(attributes)).tap do |form|
         form.holder = @user
         form.tracker = tracker
       end

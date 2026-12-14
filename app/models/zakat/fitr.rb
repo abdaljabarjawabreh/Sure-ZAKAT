@@ -69,14 +69,33 @@ class Zakat::Fitr
 
   def remaining_value = value_each && value_each * unpaid.size
 
-  # Marks one person, or everyone left when `key` is nil. Returns how many.
+  def selection(key)
+    unpaid.select { |person| key.nil? || person.key == key }
+  end
+
+  def review_digest(key, chosen)
+    Digest::SHA256.hexdigest([ @user.id, hijri_year, key, chosen.map(&:key).sort, staple, kilos_each, value_each, currency ].to_json)
+  end
+
+  def review_token(key, chosen)
+    verifier.generate(review_digest(key, chosen), purpose: :fitr, expires_in: 1.hour)
+  end
+
+  def reviewed?(token, key, chosen)
+    verifier.verified(token.to_s, purpose: :fitr) == review_digest(key, chosen)
+  end
+
+  # Yield the exact group under lock so the review, expense and individual
+  # shares all use the same people, even after another tab has paid.
   def pay!(key = nil)
     @user.with_lock do
       @people = nil
-      chosen = unpaid.select { |person| key.nil? || person.key == key }
+      chosen = selection(key)
+      entry = yield(chosen) if block_given?
+      digest = Zakat::PaymentReversal.digest(entry) if entry
       chosen.each do |person|
         @user.zakat_fitr_payments.create!(
-          person_key: person.key, name: person.name, hijri_year: hijri_year, staple: staple, kilos: kilos_each,
+          entry: entry, expense_digest: digest, person_key: person.key, name: person.name, hijri_year: hijri_year, staple: staple, kilos: kilos_each,
           paid_value: value_each, currency: currency, paid_on: @today
         )
       end
@@ -85,11 +104,8 @@ class Zakat::Fitr
     end
   end
 
-  def undo!(key)
-    @people = nil
-    @user.zakat_fitr_payments.where(hijri_year: hijri_year, person_key: key).destroy_all.any?
-  end
-
   private
+    def verifier = Rails.application.message_verifier(:zakat_fitr_review)
+
     def eid_of(year) = Date.jd(Zakat::Hijri.to_jd(year, 10, 1))
 end

@@ -31,17 +31,34 @@ class Zakat::PaymentExpense
 
   # Adds the expense and returns its entry. Call inside the transaction that marks the Zakat as paid,
   # then `sync_account_later` on the entry once it has committed.
-  def record!(amount:, recipient:, note: nil)
+  def record!(amount:, recipient:, note: nil, date: Date.current)
     account = @cash ? cash_account : locked_account(@account_id)
     # user_modified keeps a later bank sync from renaming or recategorising what the user paid as Zakat.
     entry = account.entries.new(
-      name: "Zakat: #{recipient}", date: Date.current, amount: amount, currency: account.currency, user_modified: true,
+      name: "Zakat: #{recipient}", date: date, amount: amount, currency: account.currency, user_modified: true,
       notes: [ "Zakat paid to #{recipient}", note ].compact.join(". "), entryable_type: "Transaction",
       entryable_attributes: { category_id: category.id, extra: { Zakat::PAYMENT_MARKER => true } }
     )
     entry.save!
     entry
   end
+
+  # The bank may already have imported this payment. Return choices for
+  # explicit confirmation, limited to the account locked for this write.
+  def imported_matches(amount:, date:)
+    return [] if @cash
+
+    window = Account::ProviderImportAdapter::SCHEDULED_MATCH_WINDOW_DAYS
+    lock_source!.entries.where(entryable_type: "Transaction", amount: amount, currency: @currency,
+      date: (date - window)..(date + window), excluded: false, parent_entry_id: nil)
+      .where.not(external_id: nil)
+      .where.not(id: ZakatPayment.where.not(entry_id: nil).select(:entry_id))
+      .where.not(id: ZakatFitrPayment.where.not(entry_id: nil).select(:entry_id))
+      .order(:date, :id).lock
+      .reject { |row| row.entryable.transfer? || row.child_entries.exists? || row.entryable.extra.to_h[Zakat::PAYMENT_MARKER] }
+  end
+
+  def lock_source! = locked_account(@account_id)
 
   private
     # The account picker uses DISTINCT and a left join, which cannot be locked

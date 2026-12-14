@@ -118,7 +118,7 @@
             <% if person.paid? %>
               <div class="flex items-center gap-2">
                 <%= render DS::Pill.new(label: t("zakat.show.paid_on", date: format_date(person.payment.paid_on)), tone: :green) %>
-                <%= render DS::Button.new(variant: "icon", size: "sm", icon: "undo-2", href: zakat_fitr_payment_path(person.key), method: :delete, aria_label: t(".fitr_undo", name: person.name), title: t(".fitr_undo", name: person.name)) %>
+                <%= render DS::Link.new(variant: "icon", size: "sm", icon: "undo-2", href: zakat_fitr_payment_path(person.key), frame: :modal, aria_label: t(".fitr_undo", name: person.name), title: t(".fitr_undo", name: person.name)) %>
               </div>
             <% else %>
               <%= render DS::Link.new(text: t("zakat.show.donate"), href: record_zakat_path(kind: "fitr", key: person.key), variant: :outline, size: :sm, frame: :modal) %>

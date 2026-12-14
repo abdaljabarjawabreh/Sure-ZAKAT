@@ -146,22 +146,32 @@ class ZakatController < ApplicationController
         return unless tracker
 
         tracker.refresh!
-        amount = tracker.payable_remaining
+        review = Zakat::PaymentReview.new(person, tracker)
+        @review_token = review.token
+        amount = review.remaining
         RecordTarget.new(t("zakat.record.title"), person.name, pay_zakat_dependant_path(person), amount, tracker.calculator.currency, nil) if amount.positive?
       when "instalment"
         return unless user.zakat_planning_enabled?
 
         payment = user.zakat_payments.find_by(id: key, status: "planned")
-        RecordTarget.new(t("zakat.record.title"), payment.recipient.presence || t("zakat.payment_row.no_recipient"), pay_zakat_payment_path(payment), payment.amount, payment.currency, nil) if payment
+        return unless payment
+
+        goods = payment.payment_method == "goods"
+        name = payment.recipient.presence || t("zakat.payment_row.no_recipient")
+        in_kind = t("zakat.payment_methods.goods") if goods
+        RecordTarget.new(t("zakat.record.title"), name, pay_zakat_payment_path(payment), goods ? nil : payment.amount, payment.currency, in_kind)
       when "fitr"
         return unless user.zakat_family_enabled?
 
         fitr = Zakat::Fitr.new(user)
-        chosen = fitr.unpaid.select { |person| key == "all" || person.key == key }
+        selected = key == "all" ? nil : key
+        chosen = fitr.selection(selected)
         return if chosen.empty?
 
+        @review_token = fitr.review_token(selected, chosen)
+
         url = zakat_fitr_payments_path(key == "all" ? {} : { person: key })
-        name = chosen.one? ? chosen.first.name : t("zakat.record.everyone", count: chosen.size)
+        name = chosen.map(&:name).to_sentence
         value = fitr.value_each && fitr.value_each * chosen.size
         RecordTarget.new(t("zakat.record.title"), name, url, value, fitr.currency, (value ? nil : t("zakat.show.crop_kg", kg: helpers.zakat_kilos(fitr.kilos_each * chosen.size))))
       when "crop"

@@ -2,6 +2,7 @@
   <% dialog.with_header(title: @target.title) %>
   <% dialog.with_body do %>
     <%= form_with url: @target.url, method: :post, class: "space-y-5", data: { turbo_frame: "_top" } do |f| %>
+      <%= hidden_field_tag :review_token, @review_token if @review_token %>
       <div class="rounded-lg bg-container-inset p-3">
         <p class="text-xs text-secondary"><%= @target.name %></p>
         <p class="text-2xl font-semibold text-primary privacy-sensitive"><%= @target.amount ? format_money(Money.new(@target.amount, @target.currency)) : @target.in_kind %></p>

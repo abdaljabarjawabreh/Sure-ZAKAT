@@ -98,11 +98,146 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_equal 30, expense.amount
     assert_equal true, expense.entryable.extra[Zakat::PAYMENT_MARKER]
 
-    delete zakat_payment_path(payment)
+    get zakat_payment_path(payment)
+    assert_select "input[value=correct]"
+    delete zakat_payment_path(payment), params: { choice: "correct", undo_token: token("undo_token") }
+    assert_not Entry.exists?(expense.id)
     assert_equal 2, @user.zakat_payments.count
 
     post zakat_payments_path, params: { zakat_payment: { amount: "-1", status: "paid", date: Date.current } }
     assert_response :unprocessable_entity
+  end
+
+  test "legacy payments and plans can be removed without touching unrelated transactions" do
+    legacy = @user.zakat_payments.create!(amount: 20, status: "paid", currency: "USD", paid_on: Date.current)
+    plan = @user.zakat_payments.create!(amount: 20, status: "planned", currency: "USD", planned_on: Date.current)
+    unrelated = @cash.entries.create!(name: "Charity", entryable: Transaction.new, amount: 20, date: Date.current, currency: "USD")
+    [ legacy, plan ].each do |payment|
+      get zakat_payment_path(payment)
+      assert_select "input[value=correct]", count: 0
+      delete zakat_payment_path(payment), params: { choice: "keep", undo_token: token("undo_token") }
+      assert_not ZakatPayment.exists?(payment.id)
+      assert Entry.exists?(unrelated.id)
+    end
+  end
+
+  test "an expense confirmed by the bank after review cannot be deleted" do
+    post zakat_payments_path, params: { zakat_payment: { amount: 80, date: Date.current, account_id: @cash.id } }
+    payment = @user.zakat_payments.sole
+    get zakat_payment_path(payment)
+    assert_select "input[value=correct]"
+    payment.entry.update!(external_id: "later-import")
+    delete zakat_payment_path(payment), params: { choice: "correct", undo_token: token("undo_token") }
+    assert ZakatPayment.exists?(payment.id)
+    assert Entry.exists?(payment.entry_id)
+  end
+
+  test "a rejected payment rolls its expense back" do
+    assert_no_difference [ "Entry.count", "ZakatPayment.count" ] do
+      post zakat_payments_path, params: { zakat_payment: { amount: 10, date: Date.current, account_id: @cash.id, recipient_category: "invalid" } }
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test "a historical instalment records only its first share and can keep the expense" do
+    attributes = { amount: "100", date: Date.yesterday, instalments: 3, status: "paid", recipient: "Charity" }
+    assert_no_difference [ "Entry.count", "ZakatPayment.count" ] do
+      post zakat_payments_path, params: { zakat_payment: attributes }
+      assert_response :unprocessable_entity
+    end
+    post zakat_payments_path, params: { zakat_payment: attributes.merge(account_id: @cash.id) }
+    payment = @user.zakat_payments.paid.sole
+    entry = payment.entry
+    assert_equal Date.yesterday, entry.date
+    assert_equal 33.33.to_d, entry.amount
+    assert_equal [ 33.33.to_d, 33.34.to_d ], @user.zakat_payments.planned.order(:planned_on).pluck(:amount)
+    get zakat_payment_path(payment)
+    delete zakat_payment_path(payment), params: { choice: "keep", undo_token: token("undo_token") }
+    assert Entry.exists?(entry.id)
+    assert_not ZakatPayment.exists?(payment.id)
+  end
+
+  test "an earlier bank import needs an explicit match and cannot be reversed" do
+    entry = @cash.entries.create!(name: "Gift", entryable: Transaction.new, amount: 15, date: Date.current, currency: "USD", external_id: "bank-15")
+    attrs = { amount: 15, status: "paid", date: Date.current, account_id: @cash.id }
+    assert_no_difference "Entry.count" do
+      post zakat_payments_path, params: { zakat_payment: attrs }
+      assert_response :unprocessable_entity
+      assert_select "input[value=?]", entry.id
+      assert_empty @user.zakat_payments
+      post zakat_payments_path, params: { zakat_payment: attrs.merge(import_choice: entry.id) }
+      payment = @user.zakat_payments.sole
+      assert_equal entry, payment.entry
+      get zakat_payment_path(payment)
+      assert_select "input[value=correct]", count: 0
+      delete zakat_payment_path(payment), params: { choice: "correct", undo_token: token("undo_token") }
+      assert ZakatPayment.exists?(payment.id)
+    end
+  end
+
+  test "goods never create an expense even when given later" do
+    assert_no_difference "Entry.count" do
+      %w[paid planned].each do |status|
+        post zakat_payments_path, params: { zakat_payment: { payment_method: "goods", amount: 10, status: status, date: Date.current } }
+      end
+      planned = @user.zakat_payments.planned.sole
+      get record_zakat_path(kind: "instalment", key: planned.id)
+      assert_select "select[name=account_id]", count: 0
+      post pay_zakat_payment_path(planned)
+      assert_equal 2, @user.zakat_payments.paid.count
+    end
+  end
+
+  test "an edit after opening undo protects both records" do
+    post zakat_payments_path, params: { zakat_payment: { amount: 10, date: Date.current, account_id: @cash.id } }
+    payment = @user.zakat_payments.sole
+    get zakat_payment_path(payment)
+    payment.entry.update!(notes: "Updated")
+    delete zakat_payment_path(payment), params: { choice: "correct", undo_token: token("undo_token") }
+    assert Entry.exists?(payment.entry_id)
+    assert ZakatPayment.exists?(payment.id)
+  end
+
+  test "Fitr requires the reviewed people and removes only the historical share" do
+    @user.update_zakat_preferences(fitr_staple: "wheat", fitr_price_per_kg: "8")
+    child = @user.zakat_dependants.create!(name: "Sara", relation: "child")
+    get record_zakat_path(kind: "fitr", key: "all")
+    stale = token
+    child.update!(pays_fitr: false)
+    @user.zakat_dependants.create!(name: "Omar", relation: "child")
+    params = { account_id: @cash.id, recipient: "Charity", review_token: stale }
+    assert_no_difference [ "Entry.count", "ZakatFitrPayment.count" ] do
+      post zakat_fitr_payments_path, params: params
+    end
+    get record_zakat_path(kind: "fitr", key: "all")
+    params[:review_token] = token
+    post zakat_fitr_payments_path, params: params
+    entry = @user.zakat_fitr_payments.first.entry
+    assert_equal 26, entry.amount
+    assert_no_difference "Entry.count" do
+      post zakat_fitr_payments_path, params: params
+    end
+    @user.reload.update_zakat_preferences(fitr_price_per_kg: "12")
+    get zakat_fitr_payment_path("self")
+    assert_select "input[value=correct]"
+    delete zakat_fitr_payment_path("self"), params: { choice: "correct", undo_token: token("undo_token") }
+    assert_equal 13, entry.reload.amount
+    other = @user.zakat_fitr_payments.sole
+    get zakat_fitr_payment_path(other.person_key)
+    delete zakat_fitr_payment_path(other.person_key), params: { choice: "correct", undo_token: token("undo_token") }
+    assert_not Entry.exists?(entry.id)
+  end
+
+  test "a changed dependant balance requires a fresh review" do
+    person = @user.zakat_dependants.create!(name: "Sara", relation: "spouse")
+    @cash.update!(zakat_dependant: person)
+    get record_zakat_path(kind: "dependant", key: person.id)
+    review = token
+    @cash.update!(balance: 9000)
+    assert_no_difference "Entry.count" do
+      post pay_zakat_dependant_path(person), params: { recipient: "Charity", account_id: @cash.id, review_token: review }
+    end
+    assert_empty person.zakat_cycles.paid
   end
 
   test "a payment already counted stays" do
@@ -178,11 +313,12 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", record_zakat_path(kind: "dependant", key: person.id), text: "Record payment"
     get record_zakat_path(kind: "dependant", key: person.id)
     assert_response :success
-    post pay_zakat_dependant_path(person), params: { recipient: "Charity" }
+    review = token
+    post pay_zakat_dependant_path(person), params: { recipient: "Charity", review_token: review }
     assert_empty person.zakat_cycles.paid, "nothing is recorded without saying where it was paid from"
 
     assert_difference "Entry.where(entryable_type: 'Transaction').count", 1 do
-      post pay_zakat_dependant_path(person), params: { recipient: "Charity", account_id: Zakat::PaymentExpense::CASH }
+      post pay_zakat_dependant_path(person), params: { recipient: "Charity", review_token: review, account_id: Zakat::PaymentExpense::CASH }
     end
     assert_equal 250, person.zakat_cycles.paid.sole.paid_amount
     assert_empty @user.zakat_cycles.paid
@@ -206,10 +342,11 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_select "body", /kg/
 
     assert_no_difference "Entry.count" do
-      post zakat_fitr_payments_path
+      post zakat_fitr_payments_path, params: { review_token: token }
     end
     assert_equal 2, @user.zakat_fitr_payments.count
-    delete zakat_fitr_payment_path("self")
+    get zakat_fitr_payment_path("self")
+    delete zakat_fitr_payment_path("self"), params: { choice: "keep", undo_token: token("undo_token") }
     assert_equal 1, @user.zakat_fitr_payments.count
   end
 
@@ -259,6 +396,10 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+    def token(name = "review_token")
+      css_select("input[name=#{name}]").first["value"]
+    end
+
     def account(name, balance, accountable)
       @family.accounts.create!(name: name, balance: balance, currency: @family.currency, accountable: accountable, owner: @user)
     end

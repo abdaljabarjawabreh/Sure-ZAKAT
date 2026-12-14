@@ -14,8 +14,10 @@ class Zakat::PaymentForm
   attribute :date, :date
   attribute :instalments, :integer, default: 1
   attribute :note, :string
-
+  attribute :account_id, :string
+  attribute :import_choice, :string
   attr_accessor :holder, :tracker
+  attr_reader :matches
 
   validates :amount, numericality: { greater_than: 0, less_than: 10**14 }
   validates :date, presence: true
@@ -38,26 +40,56 @@ class Zakat::PaymentForm
   def currency = tracker.calculator.currency
 
   def save
-    return false unless valid?
+    entry = nil
+    holder.with_lock(requires_new: true) do
+      tracker.refresh!
+      return false unless valid?
 
-    holder.with_lock do
+      entry = expense_for_first_part if status == "paid" && payment_method == "money"
+      return false if errors.any?
+
       parts.each_with_index do |part, index|
         paid = status == "paid" && index.zero?
         day = date.advance(months: index)
         holder.zakat_payments.create!(
+          entry: (entry if paid), expense_digest: (Zakat::PaymentReversal.digest(entry) if paid && entry && !entry.statement_cleared?),
           status: paid ? "paid" : "planned", amount: part, currency: currency, paid_on: (day if paid), planned_on: (day unless paid),
           recipient: recipient.presence, recipient_category: recipient_category.presence, payment_method: payment_method, note: note.presence
         )
       end
       tracker.refresh!
     end
+    entry&.sync_account_later unless entry&.statement_cleared?
     true
+  rescue Zakat::PaymentExpense::AccountUnavailable
+    errors.add(:base, I18n.t("zakat.donation.account_unavailable"))
+    false
   rescue ActiveRecord::RecordInvalid => e
     e.record.errors.each { |error| errors.add(:base, error.full_message) }
     false
   end
 
   private
+    def expense_for_first_part
+      expense = Zakat::PaymentExpense.new(user: holder, account_id: account_id, currency: currency)
+      raise Zakat::PaymentExpense::AccountUnavailable unless expense.usable?
+
+      @matches = expense.imported_matches(amount: parts.first, date: date)
+      if import_choice.present? && import_choice != "new"
+        match = @matches.find { |row| row.id == import_choice }
+        return match if match
+
+        errors.add(:base, I18n.t("zakat.safety.changed"))
+        return
+      end
+      if @matches.any? && import_choice != "new"
+        errors.add(:base, I18n.t("zakat.safety.match"))
+        return
+      end
+
+      expense.record!(amount: parts.first, recipient: recipient.presence || I18n.t("zakat.payment_row.no_recipient"), date: date, note: note.presence)
+    end
+
     # Equal parts, the last taking what rounding leaves.
     def parts
       each = Zakat.round_down(amount / instalments, currency)
@@ -67,6 +99,7 @@ class Zakat::PaymentForm
     def parts_are_not_zero
       return if errors.any?
 
+      errors.add(:amount, :invalid) if amount != Zakat.round_down(amount, currency)
       errors.add(:amount, :greater_than, count: 0) if parts.any? { |part| !part.positive? }
     end
 

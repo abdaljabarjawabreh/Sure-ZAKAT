@@ -1,0 +1,32 @@
+<%= render DS::Dialog.new do |dialog| %>
+  <% dialog.with_header(title: t("zakat.payment_row.remove_title")) %>
+  <% dialog.with_body do %>
+    <%= form_with url: @url, method: :delete, data: { turbo_frame: "_top" }, class: "space-y-4" do |form| %>
+      <%= hidden_field_tag :undo_token, @undo.token %>
+      <% money = ->(value) { format_money(Money.new(value, @undo.payment.currency)) } %>
+      <p class="font-medium text-primary">
+        <%= @undo.fitr? ? @undo.payment.name : @undo.payment.recipient.presence || t("zakat.payment_row.no_recipient") %>
+        <% if @undo.share %> · <%= money.call(@undo.share) %><% end %>
+      </p>
+      <p class="text-sm text-secondary"><%= t("zakat.payment_row.remove_body") %></p>
+      <% if @undo.correctable? %>
+        <p><%= t("zakat.safety.original", amount: money.call(@undo.entry.amount), account: @undo.entry.account.name) %></p>
+        <label class="flex items-center gap-2">
+          <%= radio_button_tag :choice, "correct", false, required: true %>
+          <%= @undo.remainder.zero? ? t("zakat.safety.delete") : t("zakat.safety.reduce", amount: money.call(@undo.remainder)) %>
+        </label>
+        <label class="flex items-center gap-2">
+          <%= radio_button_tag :choice, "keep", false, required: true %>
+          <%= t("zakat.safety.keep") %>
+        </label>
+      <% else %>
+        <%= hidden_field_tag :choice, "keep" %>
+        <p class="text-sm text-secondary"><%= t("zakat.safety.preserve") %></p>
+      <% end %>
+      <div class="flex justify-end gap-2">
+        <%= render DS::Button.new(text: t("zakat.donation.cancel"), variant: :ghost, type: "button", data: { action: "DS--dialog#close" }) %>
+        <%= form.submit t("zakat.payment_row.remove"), class: "rounded-lg bg-inverse text-inverse px-4 py-2 cursor-pointer" %>
+      </div>
+    <% end %>
+  <% end %>
+<% end %>

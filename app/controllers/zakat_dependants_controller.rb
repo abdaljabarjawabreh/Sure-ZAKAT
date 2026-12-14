@@ -37,22 +37,25 @@ class ZakatDependantsController < ApplicationController
 
   # Records the Zakat on this person's money as paid, with its expense.
   def pay
-    tracker = Zakat::Tracker.new(@dependant)
-    tracker.refresh!
-    amount = tracker.payable_remaining
-    return redirect_to zakat_path(tab: "family"), alert: t(".nothing_due") if @dependant.archived? || @dependant.exempt? || !amount.positive?
-
-    if (error = expense_error(amount, tracker.calculator.currency))
-      return redirect_to zakat_path(tab: "family"), alert: t("zakat.donate.#{error}")
-    end
-
     entry = nil
-    Account.transaction do
-      raise ActiveRecord::Rollback unless tracker.pay!(recipient: paid_to.presence)
+    Current.user.with_lock do
+      @dependant.with_lock do
+        tracker = Zakat::Tracker.new(@dependant)
+        tracker.refresh!
+        review = Zakat::PaymentReview.new(@dependant, tracker)
+        reviewed = Zakat::PaymentReview.reviewed(params[:review_token], @dependant)
+        if @dependant.archived? || @dependant.exempt? || !review.payable? || !review.matches?(reviewed)
+          raise Zakat::PaymentReview::Changed
+        end
+        if (error = expense_error(review.remaining, review.currency))
+          return redirect_to zakat_path(tab: "family"), alert: t("zakat.donate.#{error}")
+        end
 
-      entry = add_expense!(amount, tracker.calculator.currency)
+        raise Zakat::PaymentReview::Changed unless tracker.pay!(recipient: paid_to, parts: review.parts)
+
+        entry = add_expense!(review.remaining, review.currency)
+      end
     end
-    return redirect_to zakat_path(tab: "family"), alert: t(".nothing_due") unless entry
 
     entry.sync_account_later
     redirect_to zakat_path(tab: "family"), notice: t(".paid")

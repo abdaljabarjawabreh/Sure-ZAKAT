@@ -38,7 +38,8 @@ class Zakat::DonationConcurrencyTest < ActiveSupport::TestCase
         ActiveRecord::Base.connection_pool.with_connection do
           payment = ZakatPayment.find(credit.id)
           ready.count_down
-          payment.remove_if_unused
+          undo = Zakat::PaymentReversal.new(payment)
+          assert_raises(Zakat::PaymentReview::Changed) { undo.call(choice: "keep", token: undo.token) }
         end
       end
       assert ready.wait(10)
@@ -47,11 +48,35 @@ class Zakat::DonationConcurrencyTest < ActiveSupport::TestCase
       assert_equal 150, result.entry.amount
     end
 
-    assert_equal false, removal.value
+    removal.value
     assert_equal 100, credit.reload.applied
     assert_equal 250, @user.zakat_payments.sum(:amount)
   ensure
     removal&.join
+  end
+
+  test "two simultaneous corrections cannot subtract one Fitr share twice" do
+    @user.update_zakat_preferences(fitr_staple: "wheat", fitr_price_per_kg: "8")
+    @user.zakat_dependants.create!(name: "Sara", relation: "child")
+    expense = Zakat::PaymentExpense.new(user: @user, account_id: @account.id, currency: "USD")
+    Zakat::Fitr.new(@user).pay! { expense.record!(amount: 26, recipient: "Charity") }
+    payment = @user.zakat_fitr_payments.find_by!(person_key: "self")
+    token = Zakat::PaymentReversal.new(payment).token
+    ready = Concurrent::CountDownLatch.new(2)
+    results = 2.times.map do
+      Thread.new do
+        ActiveRecord::Base.connection_pool.with_connection do
+          undo = Zakat::PaymentReversal.new(ZakatFitrPayment.find(payment.id))
+          ready.count_down
+          ready.wait(10)
+          undo.call(choice: "correct", token: token)
+        rescue Zakat::PaymentReview::Changed
+          false
+        end
+      end
+    end
+    assert_equal 1, results.map(&:value).count(true)
+    assert_equal 13, @user.zakat_fitr_payments.sole.entry.amount
   end
 
   test "two simultaneous submissions of one review record a single expense" do

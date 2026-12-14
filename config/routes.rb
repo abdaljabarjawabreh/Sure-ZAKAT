@@ -517,7 +517,7 @@ Rails.application.routes.draw do
     get :record
     post :tour_seen
   end
-  resources :zakat_payments, path: "zakat/payments", only: %i[new create destroy] do
+  resources :zakat_payments, path: "zakat/payments", only: %i[new create show destroy] do
     post :pay, on: :member
   end
   resources :zakat_herd_payments, path: "zakat/animals", only: %i[new create]
@@ -525,7 +525,7 @@ Rails.application.routes.draw do
     post :pay, on: :member
     post :archive, on: :member
   end
-  resources :zakat_fitr_payments, path: "zakat/fitr", only: %i[create destroy]
+  resources :zakat_fitr_payments, path: "zakat/fitr", only: %i[create show destroy]
   resources :zakat_scholar_questions, path: "zakat/ask", only: %i[index new create edit update destroy]
 
   resources :budgets, only: %i[index show edit update], param: :month_year do

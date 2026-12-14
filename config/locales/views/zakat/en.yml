@@ -43,6 +43,18 @@ en:
       zakat_purpose: Stock purpose - Zakat
       zakat_purpose_hint: Short-term stocks count their full value, 2.5% of it. For long-term stocks you are asked whether the company pays Zakat and, if not, about the dividends you received.
   zakat:
+    safety:
+      record_hint: Sure records the payment in your accounts. No money will be transferred.
+      changed: The payment changed or the review expired. Please review it again.
+      original: "Expense in %{account} — %{amount}"
+      delete: I recorded this by mistake. Remove the expense too.
+      reduce: "I recorded too much. Reduce the expense to %{amount}."
+      keep: I paid the full amount. Keep the expense.
+      preserve: All account transactions will stay as they are.
+      match: A bank transaction may already cover this payment. Choose how to record it.
+      link: "Use %{name} · %{date} · %{amount}"
+      separate: Record a separate expense.
+      first: Amount paid now
     category_name: Zakat
     tour:
       label: "Zakat page tour"
