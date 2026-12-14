@@ -107,7 +107,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   test "paying closes the year and records the amount" do
     cash(10_000)
     get zakat_path
-    post donate_zakat_path, params: { recipient: "Local committee", account_id: Zakat::Donation::CASH }
+    pay_in_cash
     assert_redirected_to zakat_path(tab: "logs")
     paid = @user.zakat_cycles.paid.sole
     assert_equal 10_000, paid.paid_net
@@ -115,7 +115,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "there is nothing to pay below the nisab" do
-    post donate_zakat_path, params: { recipient: "Local committee", account_id: Zakat::Donation::CASH }
+    pay_in_cash
     assert_redirected_to zakat_path
     assert_empty @user.zakat_cycles
   end
@@ -143,7 +143,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     get zakat_path
     assert_select "a[href=?]", donation_zakat_path, count: 0
 
-    post donate_zakat_path, params: { recipient: "Local committee", account_id: Zakat::Donation::CASH }
+    pay_in_cash
     assert_redirected_to zakat_path
     assert_empty @user.zakat_cycles.paid
   end
@@ -174,8 +174,9 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
       @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri",
                                  status: "due", matured_on: Date.current, matured_net: 10_000)
 
-      post donate_zakat_path, params: { recipient: "Local committee", account_id: Zakat::Donation::CASH }
-      post donate_zakat_path, params: { recipient: "Local committee", account_id: Zakat::Donation::CASH }
+      token = review_token
+      pay_in_cash(token)
+      pay_in_cash(token)
 
       assert_equal "There is no Zakat to pay yet.", flash[:alert], madhhab
       assert_equal 1, @user.zakat_cycles.paid.count, madhhab
@@ -190,7 +191,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri",
                                status: "due", matured_on: Date.current, matured_net: 10_000)
     @user.update_zakat_preferences(calendar: "gregorian")
-    post donate_zakat_path, params: { recipient: "Local committee", account_id: Zakat::Donation::CASH }
+    pay_in_cash
     assert_equal 250, @user.zakat_cycles.paid.sole.paid_amount
   end
 
@@ -221,7 +222,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
                              accountable: OtherAsset.new(zakat_category: "sheep", zakat_grazing_status: "grazing", zakat_quantity: 40, zakat_held_since: Date.current - 400))
     @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri",
                                status: "due", matured_on: Date.current, matured_net: 10_000)
-    post donate_zakat_path, params: { recipient: "Local committee", account_id: Zakat::Donation::CASH }
+    pay_in_cash
 
     assert_equal 0, @user.zakat_kind_payments.count
     get zakat_path
@@ -264,6 +265,16 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+    # The token the payment dialog hands the form, as the browser would send it back.
+    def review_token
+      get donation_zakat_path
+      css_select("input[name=review_token]").first&.[]("value")
+    end
+
+    def pay_in_cash(token = review_token, **extra)
+      post donate_zakat_path, params: { recipient: "Local committee", account_id: Zakat::Donation::CASH, review_token: token }.merge(extra)
+    end
+
     def assert_no_payment_actions
       assert_response :success
       assert_select "a[href=?]", donation_zakat_path, count: 0

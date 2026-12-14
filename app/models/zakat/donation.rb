@@ -1,6 +1,10 @@
 # Pays the Zakat owed now to a recipient the user names, from one of the user's accounts or in cash: records
 # the money as an expense (Zakat::PaymentExpense) and marks the cycles as paid, together or not at all.
 #
+# The amount is never taken from the request. The dialog's signed review token says which payment the
+# user reviewed (Zakat::PaymentReview); under the user's lock the payment is worked out again, and
+# recorded only if it is that one. Otherwise nothing is written and the user reviews the new figures.
+#
 # This records the payment. It does not transfer money.
 class Zakat::Donation
   CASH = Zakat::PaymentExpense::CASH
@@ -12,8 +16,9 @@ class Zakat::Donation
     def ok? = ok
   end
 
-  def initialize(user:, recipient:, account_id:, note: nil)
+  def initialize(user:, recipient:, account_id:, note: nil, review_token: nil)
     @user = user
+    @reviewed = Zakat::PaymentReview.reviewed(review_token, user)
     @recipient = recipient.to_s.strip.first(200)
     @note = note.to_s.strip.first(200).presence
     @expense = Zakat::PaymentExpense.new(user: user, account_id: account_id, currency: Zakat::Calculator.new(user).currency)
@@ -26,20 +31,27 @@ class Zakat::Donation
   def call
     return failure(:no_recipient) if @recipient.blank?
     return failure(:no_account) unless @expense.usable?
+    return failure(:review_required) unless @reviewed
 
     entry = nil
     amount = nil
     Account.transaction do
-      tracker = Zakat::Tracker.new(@user)
-      tracker.refresh!
-      amount = tracker.payable_remaining
-      raise Halt, :nothing_due unless amount.positive?
+      # The user's lock is the one every Zakat payment write takes (Tracker#pay!, PaymentForm), so
+      # a second request waits here and then sees what the first recorded.
+      @user.with_lock do
+        tracker = Zakat::Tracker.new(@user)
+        tracker.refresh!
+        review = Zakat::PaymentReview.new(@user, tracker)
+        raise Halt, :nothing_due unless review.payable?
+        raise Halt, :stale_review unless review.matches?(@reviewed)
 
-      cycle = tracker.pay!(recipient: @recipient)
-      raise Halt, :nothing_due unless cycle
+        amount = review.remaining
+        cycle = tracker.pay!(recipient: @recipient, parts: review.parts)
+        raise Halt, :nothing_due unless cycle
 
-      entry = @expense.record!(amount: amount, recipient: @recipient, note: @note)
-      cycle.update!(snapshot: (cycle.snapshot || {}).merge("recipient" => { "name" => @recipient }, "note" => @note, "entry_id" => entry.id))
+        entry = @expense.record!(amount: amount, recipient: @recipient, note: @note)
+        cycle.update!(snapshot: (cycle.snapshot || {}).merge("recipient" => { "name" => @recipient }, "note" => @note, "entry_id" => entry.id))
+      end
     end
 
     entry.sync_account_later

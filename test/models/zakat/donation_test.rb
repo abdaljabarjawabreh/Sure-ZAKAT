@@ -3,80 +3,171 @@ require "test_helper"
 class Zakat::DonationTest < ActiveSupport::TestCase
   setup do
     @user = users(:family_admin)
-    @user.update_zakat_preferences(enabled: true, madhhab: "hanafi")
-    @account = @user.accessible_accounts.writable_by(@user).visible.find_by(accountable_type: "Depository")
+    @family = @user.family
     @recipient = "Local committee"
+    @user.update_zakat_preferences(enabled: true, madhhab: "hanafi", nisab_basis: "silver", silver_price_override: "1")
     @user.update_zakat_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
+    @user.zakat_cycles.destroy_all
+    @family.accounts.destroy_all
+    @account = @family.accounts.create!(name: "Bank", balance: 10_000, currency: @family.currency, accountable: Depository.new, owner: @user)
+    @cycle = due_cycle(10_000)
   end
 
   test "a blank recipient or unknown account is refused and nothing is recorded" do
     assert_no_difference "Entry.count" do
-      assert_equal :no_recipient, Zakat::Donation.new(user: @user, recipient: "  ", account_id: @account&.id).call.error
-      assert_equal :no_account, Zakat::Donation.new(user: @user, recipient: @recipient, account_id: SecureRandom.uuid).call.error
+      assert_equal :no_recipient, donate(recipient: "  ").error
+      assert_equal :no_account, donate(account_id: SecureRandom.uuid).error
     end
   end
 
   test "with nothing payable it records nothing" do
-    Zakat::Tracker.any_instance.stubs(:payable_remaining).returns(0.to_d)
+    token = review_token
+    @cycle.update!(status: "paid", paid_on: Date.current, paid_amount: 250, paid_net: 10_000, currency: @family.currency)
 
     assert_no_difference "Entry.count" do
-      assert_equal :nothing_due, Zakat::Donation.new(user: @user, recipient: @recipient, account_id: @account.id).call.error
+      assert_equal :nothing_due, donate(token: token).error
     end
   end
 
   test "records one expense on the account and marks the cycle paid with the recipient" do
-    cycle = ZakatCycle.new(snapshot: {})
-    cycle.stubs(:update!).returns(true)
-    Zakat::Tracker.any_instance.stubs(:refresh!)
-    Zakat::Tracker.any_instance.stubs(:payable_remaining).returns(125.to_d)
-    Zakat::Tracker.any_instance.stubs(:pay!).returns(cycle)
-    Zakat::Donation.stubs(:accounts_for).returns(Account.where(id: @account.id))
-    Entry.any_instance.stubs(:sync_account_later)
-
-    assert_difference "@account.entries.count", 1 do
-      result = Zakat::Donation.new(user: @user, recipient: @recipient, account_id: @account.id).call
-
-      assert result.ok?
-      assert_equal 125.to_d, result.entry.amount
-      assert_match @recipient, result.entry.name
-      assert_equal "Zakat", result.entry.entryable.category.name
+    result = nil
+    assert_difference [ "@account.entries.count", "ZakatPayment.count" ], 1 do
+      result = donate(note: "December")
     end
+
+    assert result.ok?, result.error.to_s
+    assert_equal 250.to_d, result.entry.amount
+    assert_equal 250.to_d, result.amount
+    assert_match @recipient, result.entry.name
+    assert_equal "Zakat", result.entry.entryable.category.name
+    assert_equal "paid", @cycle.reload.status
+    assert_equal result.entry.id, @cycle.snapshot["entry_id"]
+    assert_equal @recipient, @cycle.snapshot.dig("recipient", "name")
   end
 
   test "Zakat already given is not paid again and the recipient is kept" do
-    @user.zakat_cycles.destroy_all
-    @user.family.accounts.destroy_all
-    @user.update_zakat_preferences(nisab_basis: "silver", silver_price_override: "1")
-    account = @user.family.accounts.create!(name: "Cash", balance: 10_000, currency: @user.family.currency, accountable: Depository.new, owner: @user)
-    @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri", status: "due", matured_on: Date.current, matured_net: 10_000)
-    @user.zakat_payments.create!(status: "paid", amount: 100, currency: @user.family.currency, paid_on: Date.current)
+    @user.zakat_payments.create!(status: "paid", amount: 100, currency: @family.currency, paid_on: Date.current)
 
-    result = Zakat::Donation.new(user: @user, recipient: @recipient, account_id: account.id).call
+    result = donate
 
     assert result.ok?, result.error.to_s
     assert_equal 150, result.entry.amount
     assert_equal [ nil, @recipient ], @user.zakat_cycles.paid.sole.snapshot["payments"].pluck("recipient")
+    assert_equal 0, @user.zakat_payments.with_credit.count
   end
 
-  test "if recording the expense fails the cycle is not left paid" do
-    Zakat::Tracker.any_instance.stubs(:refresh!)
-    Zakat::Tracker.any_instance.stubs(:payable_remaining).returns(125.to_d)
-    Zakat::Tracker.any_instance.stubs(:pay!).returns(ZakatCycle.new(snapshot: {}))
-    Zakat::Donation.stubs(:accounts_for).returns(Account.where(id: @account.id))
+  test "a payment recorded elsewhere after the review stops this one and consumes no credit" do
+    token = review_token
+    other = @user.zakat_payments.create!(status: "paid", amount: 100, currency: @family.currency, paid_on: Date.current)
+
+    assert_no_difference [ "Entry.count", "Transaction.count", "ZakatPayment.count" ] do
+      assert_equal :stale_review, donate(token: token).error
+    end
+    assert_equal 0, other.reload.applied
+    assert_equal "due", @cycle.reload.status
+    assert_empty @user.zakat_cycles.paid
+  end
+
+  test "the same review recorded again is refused" do
+    token = review_token
+    assert donate(token: token).ok?
+
+    assert_no_difference [ "Entry.count", "ZakatPayment.count" ] do
+      assert_equal :nothing_due, donate(token: token).error
+    end
+  end
+
+  test "a changed amount, higher or lower, is not recorded" do
+    token = review_token
+
+    [ 12_000, 6_000 ].each do |net|
+      @cycle.update!(matured_net: net)
+      assert_no_difference [ "Entry.count", "Transaction.count", "ZakatPayment.count" ] do
+        assert_equal :stale_review, donate(token: token).error, net.to_s
+      end
+      assert_equal "due", @cycle.reload.status
+    end
+  end
+
+  test "a missing, altered or foreign token is refused" do
+    other = users(:family_member)
+    foreign = Zakat::PaymentReview.verifier.generate({ "digest" => "x", "amount" => "250.0", "early" => "0.0", "currency" => "USD" }, purpose: Zakat::PaymentReview.purpose(other))
+    altered = review_token.sub(/.\z/) { |char| char == "A" ? "B" : "A" }
+
+    assert_no_difference [ "Entry.count", "ZakatPayment.count" ] do
+      [ nil, "", "garbage", altered, foreign ].each do |token|
+        assert_equal :review_required, donate(token: token).error, token.inspect
+      end
+    end
+  end
+
+  test "an expired token is refused" do
+    token = review_token
+
+    travel Zakat::PaymentReview::TOKEN_LIFETIME + 1.minute do
+      assert_no_difference "Entry.count" do
+        assert_equal :review_required, donate(token: token).error
+      end
+    end
+  end
+
+  test "a currency change is not recorded even when the number stays the same" do
+    token = review_token
+    @family.update!(currency: "EUR")
+    @account.destroy!
+    eur = @family.accounts.create!(name: "Euro bank", balance: 10_000, currency: "EUR", accountable: Depository.new, owner: @user)
+    @cycle.reload
+
+    assert_no_difference [ "Entry.count", "ZakatPayment.count" ] do
+      assert_equal :stale_review, donate(token: token, account_id: eur.id).error
+    end
+  end
+
+  test "an early year becoming due is not recorded even when the total is the same" do
+    @cycle.update!(status: "active", matured_on: nil, matured_net: nil, lot_net: 10_000, ends_on: Date.current + 10)
+    @user.update_zakat_evaluated_on(Date.current)
+    early = review_token
+    @cycle.update!(status: "due", matured_on: Date.current, matured_net: 10_000, ends_on: Date.current)
+
+    assert_no_difference [ "Entry.count", "ZakatPayment.count" ] do
+      assert_equal :stale_review, donate(token: early).error
+    end
+  end
+
+  test "an unrelated change does not invalidate the review" do
+    token = review_token
+    @user.update!(first_name: "Renamed")
+    @account.update!(name: "Renamed bank")
+
+    assert donate(token: token).ok?
+  end
+
+  test "a stale cash payment does not create a Cash account" do
+    token = review_token
+    @cycle.update!(matured_net: 12_000)
+
+    assert_no_difference [ "Account.count", "Entry.count" ] do
+      assert_equal :stale_review, donate(token: token, account_id: Zakat::Donation::CASH).error
+    end
+  end
+
+  test "if recording the expense fails nothing else is recorded" do
+    token = review_token
     Entry.any_instance.stubs(:save!).raises(ActiveRecord::RecordInvalid)
 
-    assert_equal :invalid, Zakat::Donation.new(user: @user, recipient: @recipient, account_id: @account.id).call.error
+    assert_no_difference [ "ZakatPayment.count", "Entry.count" ] do
+      assert_equal :invalid, donate(token: token).error
+    end
+    assert_equal "due", @cycle.reload.status
+    assert_empty @user.zakat_cycles.paid
   end
 
   test "paying in cash records the expense on a new Cash account and marks it as a Zakat payment" do
-    @user.zakat_cycles.destroy_all
-    @user.family.accounts.destroy_all
-    @user.update_zakat_preferences(nisab_basis: "silver", silver_price_override: "1")
-    @user.family.accounts.create!(name: "Bank", balance: 10_000, currency: @user.family.currency, accountable: Depository.new, owner: @user)
-    @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri", status: "due", matured_on: Date.current, matured_net: 10_000)
+    @account.destroy!
+    @family.accounts.create!(name: "Bank", balance: 10_000, currency: @family.currency, accountable: Depository.new, owner: @user)
 
-    assert_difference -> { @user.family.accounts.where(accountable_type: "Depository").count }, 1 do
-      result = Zakat::Donation.new(user: @user, recipient: @recipient, account_id: Zakat::Donation::CASH).call
+    assert_difference -> { @family.accounts.where(accountable_type: "Depository").count }, 1 do
+      result = donate(account_id: Zakat::Donation::CASH)
 
       assert result.ok?, result.error.to_s
       assert_equal "cash", result.entry.account.subtype
@@ -90,24 +181,38 @@ class Zakat::DonationTest < ActiveSupport::TestCase
   end
 
   test "a second cash payment reuses the Cash account" do
-    cash_account = Account.create_and_sync({ family: @user.family, owner: @user, name: "Wallet", balance: 0, currency: @user.family.currency,
+    cash_account = Account.create_and_sync({ family: @family, owner: @user, name: "Wallet", balance: 0, currency: @family.currency,
                                              accountable_type: "Depository", subtype: "cash", accountable_attributes: {} }, skip_initial_sync: true)
-    Zakat::Tracker.any_instance.stubs(:refresh!)
-    Zakat::Tracker.any_instance.stubs(:payable_remaining).returns(40.to_d)
-    Zakat::Tracker.any_instance.stubs(:pay!).returns(ZakatCycle.new(snapshot: {}).tap { |c| c.stubs(:update!) })
-    Entry.any_instance.stubs(:sync_account_later)
 
     assert_no_difference "Account.count" do
-      result = Zakat::Donation.new(user: @user, recipient: @recipient, account_id: Zakat::Donation::CASH).call
-      assert_equal cash_account.id, result.entry.account_id
+      assert_equal cash_account.id, donate(account_id: Zakat::Donation::CASH).entry.account_id
     end
   end
 
   test "a payment of nothing in cash creates no account" do
-    Zakat::Tracker.any_instance.stubs(:payable_remaining).returns(0.to_d)
+    token = review_token
+    @cycle.update!(status: "paid", paid_on: Date.current, paid_amount: 250, paid_net: 10_000, currency: @family.currency)
 
     assert_no_difference [ "Account.count", "Entry.count" ] do
-      assert_equal :nothing_due, Zakat::Donation.new(user: @user, recipient: @recipient, account_id: Zakat::Donation::CASH).call.error
+      assert_equal :nothing_due, donate(token: token, account_id: Zakat::Donation::CASH).error
     end
   end
+
+  private
+    def due_cycle(net)
+      @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri",
+                                 status: "due", matured_on: Date.current, matured_net: net)
+    end
+
+    # What opening the dialog hands the form.
+    def review_token
+      tracker = Zakat::Tracker.new(@user)
+      tracker.refresh!
+      Zakat::PaymentReview.new(@user, tracker).token
+    end
+
+    def donate(recipient: @recipient, account_id: @account.id, note: nil, token: :fresh)
+      token = review_token if token == :fresh
+      Zakat::Donation.new(user: @user, recipient: recipient, account_id: account_id, note: note, review_token: token).call
+    end
 end

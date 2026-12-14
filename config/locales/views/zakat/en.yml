@@ -102,8 +102,27 @@ en:
       note: "Adds the payment as an expense in the account you choose, or in cash, and marks the Zakat as paid. It does not transfer money."
       confirm: Record payment
       cancel: Cancel
+      account_unavailable: "The account you chose is no longer available. Choose another one."
+      changed:
+        before: Previously reviewed
+        now: Updated amount
+        early_before: Previously paid early
+        early_now: Now paid early
+        expired:
+          title: Review this payment again
+          body: "This window was open for too long or is out of date. Check the amount below before recording it. Nothing has been recorded."
+        amount:
+          title: Your Zakat amount has changed
+          body: "The figures were updated while this window was open. Review the new amount before recording your payment. Nothing has been recorded."
+        currency:
+          title: Your Zakat currency has changed
+          body: "The payment is now in %{to}, not %{from}. Review it before recording it. Nothing has been recorded."
+        breakdown:
+          title: Your payment has changed
+          body: "The total is the same, but how much of it is due now and how much is paid early has changed. Review it before recording it. Nothing has been recorded."
     donate:
       paid: "Zakat recorded as paid to %{name}."
+      stale: "The Zakat figures changed while you were reviewing them. Nothing was recorded. Open Record payment to review the new amount."
       nothing_due: There is no Zakat to pay yet.
       no_recipient: Enter who you are giving it to.
       no_account: Choose where you paid from.

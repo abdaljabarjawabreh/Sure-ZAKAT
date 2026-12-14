@@ -82,27 +82,24 @@ class ZakatController < ApplicationController
     send_data Zakat::Schedule.new(Current.user, tracker: tracker).to_ical, filename: "zakat.ics", type: "text/calendar", disposition: "attachment"
   end
 
-  # Record a payment already given, including any eligible early amount.
+  # Record a payment already given, including any eligible early amount. The dialog carries a signed
+  # token for the figures it shows, so the payment is only recorded if they are still the current ones.
   def donation
-    calculator = Zakat::Calculator.new(Current.user)
-    tracker = Zakat::Tracker.new(Current.user, calculator: calculator)
-    tracker.refresh!
-    set_payment_state(tracker)
-    @currency = calculator.currency
-    @accounts = Zakat::Donation.accounts_for(Current.user, @currency).order(:name)
-    # Paying in cash is offered until there is a Cash account to choose from the list.
-    @cash_option = Zakat::Donation.cash_accounts_for(Current.user, @currency).none?
+    prepare_payment_dialog
     redirect_to zakat_path, alert: t("zakat.pay.nothing_due") unless @payable.positive?
   end
 
   # Records the Zakat as paid to the named recipient, from the chosen account or in cash.
   def donate
     result = Zakat::Donation.new(
-      user: Current.user, recipient: params[:recipient], account_id: params[:account_id], note: params[:note]
+      user: Current.user, recipient: params[:recipient], account_id: params[:account_id], note: params[:note],
+      review_token: params[:review_token]
     ).call
 
     if result.ok?
       redirect_to zakat_path(tab: "logs"), notice: t(".paid", name: params[:recipient].to_s.strip.first(200))
+    elsif %i[review_required stale_review].include?(result.error) || (result.error == :no_account && params[:account_id].present?)
+      review_payment_again
     else
       redirect_to zakat_path, alert: t(".#{result.error}")
     end
@@ -170,6 +167,48 @@ class ZakatController < ApplicationController
       when "crop"
         harvest = Zakat::Calculator.new(user).harvests.find { |h| h.account.id == key && h.owed? }
         RecordTarget.new(t("zakat.record.title"), harvest.account.name, pay_crop_zakat_path(account_id: key), nil, currency, t("zakat.show.crop_kg", kg: helpers.zakat_kilos(harvest.due_kg))) if harvest
+      end
+    end
+
+    # What the payment dialog shows, worked out here and sealed in the token it sends back.
+    # `entered` is what the user had typed when the figures changed, so they keep it.
+    def prepare_payment_dialog(entered: {})
+      calculator = Zakat::Calculator.new(Current.user)
+      tracker = Zakat::Tracker.new(Current.user, calculator: calculator)
+      tracker.refresh!
+      @review = Zakat::PaymentReview.new(Current.user, tracker)
+      @review_token = @review.token
+      @payable = @review.remaining
+      @remaining_due = @review.due_remaining
+      @early_only = @remaining_due.zero?
+      @mixed_payment = @remaining_due.positive? && @payable > @remaining_due
+      @currency = calculator.currency
+      @accounts = Zakat::Donation.accounts_for(Current.user, @currency).order(:name)
+      # Paying in cash is offered until there is a Cash account to choose from the list.
+      @cash_option = Zakat::Donation.cash_accounts_for(Current.user, @currency).none?
+      @entered = entered
+      choice = entered[:account_id].to_s
+      available = @accounts.map { |account| account.id.to_s } + (@cash_option ? [ Zakat::Donation::CASH ] : [])
+      @account_unavailable = choice.present? && !available.include?(choice)
+      @selected_account = choice if available.include?(choice)
+    end
+
+    # The figures changed since the dialog was opened, or its token is missing or no longer valid:
+    # nothing was recorded. Shows the dialog again with the current figures and what was typed.
+    def review_payment_again
+      reviewed = Zakat::PaymentReview.reviewed(params[:review_token], Current.user)
+      prepare_payment_dialog(entered: { recipient: params[:recipient].to_s.strip.first(200), note: params[:note].to_s.strip.first(200), account_id: params[:account_id] })
+      return redirect_to zakat_path, alert: t("zakat.pay.nothing_due") unless @payable.positive?
+
+      @reviewed = reviewed
+      # A token that is still good means only the chosen account was refused: say that, not that the figures changed.
+      @change = reviewed.nil? ? :expired : (@review.change_from(reviewed) unless @review.matches?(reviewed))
+      respond_to do |format|
+        format.turbo_stream do
+          dialog = render_to_string(template: "zakat/donation", formats: [ :html ], layout: false)
+          render turbo_stream: turbo_stream.replace("modal", html: dialog.html_safe), status: :unprocessable_entity
+        end
+        format.html { redirect_to zakat_path, alert: t("zakat.donate.stale") }
       end
     end
 

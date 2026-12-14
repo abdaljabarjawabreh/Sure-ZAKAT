@@ -104,7 +104,16 @@ class Zakat::Tracker
 
   # What marking as paid would record now, early payment included.
   def payable_amount
-    payable_cycles.sum(0.to_d) { |c| amount_on(c, payable_net(c)) }
+    payment_parts.sum(0.to_d) { |_, _, amount| amount }
+  end
+
+  # The years payable now as [cycle, net, amount]: what `pay!` records, and what
+  # Zakat::PaymentReview describes to the user, from one definition.
+  def payment_parts
+    payable_cycles.map do |cycle|
+      net = payable_net(cycle)
+      [ cycle, net, amount_on(cycle, net) ]
+    end
   end
 
   # The same less what was already paid towards it.
@@ -126,10 +135,11 @@ class Zakat::Tracker
   # Closes what can be paid as paid, recording what contributed to it; does
   # nothing when no Zakat is owed. Several
   # lots paid together are logged as one payment on the first of them.
-  # `recipient` names who was given what is paid now.
-  def pay!(recipient: nil)
+  # `recipient` names who was given what is paid now. `parts` are the years already
+  # worked out by `payment_parts`, so a caller that checked them pays exactly those.
+  def pay!(recipient: nil, parts: nil)
     # Locked so that two requests at once cannot both pay the same money.
-    @user.with_lock { record_payment(recipient) }
+    @user.with_lock { record_payment(recipient, parts) }
   end
 
   # Zakat still owed for earlier years of this money, where debts reduce Zakat.
@@ -303,14 +313,10 @@ class Zakat::Tracker
       cycles
     end
 
-    def record_payment(recipient)
-      payable = payable_cycles
-      return nil if payable.empty?
+    def record_payment(recipient, parts)
+      parts ||= payment_parts
+      return nil if parts.empty?
 
-      parts = payable.map do |cycle|
-        net = payable_net(cycle)
-        [ cycle, net, amount_on(cycle, net) ]
-      end
       close(parts, recipient: recipient)
       refresh!
       parts.first.first

@@ -132,3 +132,29 @@ $150. It also rounded to whole dollars.
 
 The dashboard now shows what's still left to pay ($150.00), with cents, and takes advance
 payments off the estimate for a year that isn't finished.
+
+## 7. The amount you review is the amount you record
+
+### The problem
+
+Someone could open the payment window showing $250, record a $100 instalment in another tab,
+and then confirm the first window. Sure worked the amount out again at that moment and recorded
+$150, an amount the person never looked at.
+
+### What I did
+
+The payment window now remembers what you reviewed. It carries a signed token that stands for
+the payment on screen: the currency, the years being paid (finished or early), their amounts and
+the credit already recorded. When you press **Record payment**, Sure works the payment out again
+and compares it with that review. If it matches, it is recorded exactly as before. If anything
+that matters changed, nothing is recorded: the window reopens with a clear warning, the old and
+new amounts, and what you had typed, and you confirm the new figures. If the Zakat has meanwhile
+been covered, you are told nothing is left to pay. Changes that don't touch the payment, such as
+a new profile picture, don't get in the way.
+
+### Why this way
+
+The amount never comes from the browser. Sure's tracker still does all the Zakat maths, and the
+check just makes sure the expense matches what you agreed to. The comparison and the writes happen
+under the same lock Sure already takes for Zakat payments, so a double click records one expense,
+and no record is held locked while you fill in the form.
