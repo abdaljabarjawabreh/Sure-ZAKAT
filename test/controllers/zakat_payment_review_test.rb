@@ -23,6 +23,10 @@ class ZakatPaymentReviewTest < ActionDispatch::IntegrationTest
     assert_equal 250, reviewed.amount
     assert_equal "USD", reviewed.currency
     assert_select "body", /\$250\.00/
+    assert_select "[data-testid=zakat-payment-breakdown] dt", count: 2
+    assert_select "[data-testid=zakat-payment-breakdown] dt", text: "Completed years"
+    assert_select "[data-testid=zakat-payment-breakdown] dt", text: "Expense to record"
+    assert_select "body", /No money will be transferred/
     assert_select "select[name=account_id][required] option:first-child[value='']", text: I18n.t("zakat.donation.choose_account")
   end
 

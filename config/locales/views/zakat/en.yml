@@ -87,19 +87,22 @@ en:
     pay:
       nothing_due: There is no Zakat to pay yet.
     donation:
-      title: Record payment
+      title: Record a Zakat payment
       title_early: Record early payment
-      amount: Amount to record
-      recipient: Pay to
-      account: Pay from
-      recipient_placeholder: Who you are giving it to
+      completed: Completed years
+      early: Eligible early payment
+      credit: Already paid
+      amount: Expense to record
+      recipient: Recipient
+      account: Paid from
+      recipient_placeholder: Who received the payment?
       cash: Cash
       cash_account_name: Cash
       cash_hint: "Cash is recorded in a Cash account, created the first time you use it."
       confirm_due: "This covers the outstanding Zakat for completed years."
       confirm_early: "Nothing is due now. This optional payment covers the assessed wealth until the end of its Zakat year."
       confirm_mixed: "This includes %{due} due now and %{early} paid early."
-      note: "Adds the payment as an expense in the account you choose, or in cash, and marks the Zakat as paid. It does not transfer money."
+      note: "Sure will record an expense. No money will be transferred."
       confirm: Record payment
       cancel: Cancel
       choose_account: Choose where you paid from

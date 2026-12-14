@@ -158,3 +158,10 @@ The amount never comes from the browser. Sure's tracker still does all the Zakat
 check just makes sure the expense matches what you agreed to. The comparison and the writes happen
 under the same lock Sure already takes for Zakat payments, so a double click records one expense,
 and no record is held locked while you fill in the form.
+
+## 8. How the payment adds up
+
+I added a breakdown so you can check the total before recording a payment. If you owe $250
+for completed years, pay $50 early and have already given $100, Sure shows each amount
+and the $200 expense it will record. The breakdown uses the same figures Sure checks
+when you confirm.

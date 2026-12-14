@@ -49,6 +49,8 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     get donation_zakat_path
     assert_response :success
     assert_select "body", /Nothing is due now/
+    assert_select "[data-testid=zakat-payment-breakdown] dt", count: 3
+    assert_select "[data-testid=zakat-payment-breakdown] dt", text: "Eligible early payment"
     assert_select "input[type=submit][value=?]", "Record early payment"
   end
 
@@ -95,6 +97,24 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "body", /includes an early payment/
     get donation_zakat_path
     assert_select "body", /This includes \$250\.00 due now and \$50\.00 paid early/
+
+    @user.zakat_payments.create!(status: "paid", paid_on: Date.current, amount: 100, currency: @family.currency)
+    get donation_zakat_path
+    assert_response :success
+    assert_select "[data-testid=zakat-payment-breakdown]" do
+      assert_equal [ "Completed years", "Eligible early payment", "Already paid", "Expense to record" ], css_select("dt").map { |node| node.text.strip }
+      amounts = [ 250, 50, -100, 200 ].map { |amount| Money.new(amount, @family.currency).format }
+      assert_equal amounts, css_select("dd.privacy-sensitive").map { |node| node.text.strip }
+    end
+    assert_select "body", /This includes \$150\.00 due now and \$50\.00 paid early/
+
+    token = css_select("input[name=review_token]").first["value"]
+    account = @family.accounts.sole
+    assert_difference "account.entries.count", 1 do
+      post donate_zakat_path, params: { recipient: "Local committee", account_id: account.id, review_token: token }
+      assert_redirected_to zakat_path(tab: "logs")
+    end
+    assert_equal 200, account.entries.order(:created_at).last.amount
   end
 
   test "reaching the nisab starts a year" do
