@@ -86,6 +86,7 @@ Each part below has its own switch in **Settings > Preferences > Zakat experimen
 - Paying more than is due follows the school's limit on early payment, and needs the nisab to be owned.
 - "Pay Zakat" records only what is left after the credit.
 - A payment that already closed a year cannot be removed.
+- Crops, family members, Fitr and planned instalments use the same "Record payment" dialog. Where there is an amount of money, the expense is added too; crops and food Fitr are paid in kind, so only logged.
 - "Pay Zakat" asks who the Zakat is for and where it was paid from: one of the owner's bank accounts, or Cash. Either way it adds an expense in the "Zakat" category and closes the year, together or not at all. The recipient is free text. It records the payment in Sure; it transfers no money.
 - Cash is recorded in a Cash account, created the first time. Cash in hand cannot be below zero, so a Cash account that went negative counts as nothing in the Zakat figures instead of lowering them.
 - When a bank import later brings the same payment (same account and amount, booked within 7 days of it), Sure links it to the Zakat expense instead of adding a second one, and keeps its Zakat label and category.

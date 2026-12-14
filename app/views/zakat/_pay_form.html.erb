@@ -1,7 +1,0 @@
-<%# locals: (url:, label: t("zakat.show.pay"), hint: nil) %>
-<%= form_with url: url, method: :post, class: "space-y-2", data: { turbo_frame: "_top" } do %>
-  <% if hint %>
-    <p class="text-xs text-secondary privacy-sensitive"><%= hint %></p>
-  <% end %>
-  <%= submit_tag label, class: "w-full cursor-pointer rounded-lg border border-primary bg-container px-3 py-1.5 text-sm font-medium text-primary hover:bg-container-hover" %>
-<% end %>

@@ -1,13 +1,17 @@
 <%= render DS::Dialog.new(scrollable: false, content_class: "lg:max-h-none lg:overflow-y-auto") do |dialog| %>
-  <% dialog.with_header(title: t(".title")) %>
+  <% dialog.with_header(title: t(@early_only ? ".title_early" : ".title")) %>
   <% dialog.with_body do %>
     <%= form_with url: donate_zakat_path, method: :post, class: "space-y-5", data: { turbo_frame: "_top" } do |f| %>
       <div class="rounded-lg bg-container-inset p-3">
         <p class="text-xs text-secondary"><%= t(".amount") %></p>
-        <p class="text-2xl font-semibold text-primary privacy-sensitive"><%= format_money(Money.new(@amount, @currency)) %></p>
-        <% if @cycle %>
-          <p class="text-xs text-secondary mt-1 privacy-sensitive"><%= t(@cycle.due? ? ".confirm_due" : ".confirm_early", amount: format_money(Money.new(@amount, @currency)), date: format_date(@cycle.ends_on)) %></p>
-        <% end %>
+        <p class="text-2xl font-semibold text-primary privacy-sensitive"><%= format_money(Money.new(@payable, @currency)) %></p>
+        <p class="text-xs text-secondary mt-1 privacy-sensitive">
+          <% if @mixed_payment %>
+            <%= t(".confirm_mixed", due: format_money(Money.new(@remaining_due, @currency)), early: format_money(Money.new(@payable - @remaining_due, @currency))) %>
+          <% else %>
+            <%= t(@early_only ? ".confirm_early" : ".confirm_due") %>
+          <% end %>
+        </p>
       </div>
 
       <div>
@@ -34,7 +38,7 @@
 
       <div class="flex justify-end gap-2 pt-1">
         <%= render DS::Button.new(text: t(".cancel"), variant: :ghost, type: "button", data: { action: "DS--dialog#close" }) %>
-        <%= f.submit t(".confirm"), class: "cursor-pointer bg-inverse text-inverse rounded-lg px-4 py-2 text-sm font-medium hover:bg-inverse-hover" %>
+        <%= f.submit t(@early_only ? ".title_early" : ".confirm"), class: "cursor-pointer bg-inverse text-inverse rounded-lg px-4 py-2 text-sm font-medium hover:bg-inverse-hover" %>
       </div>
     <% end %>
   <% end %>

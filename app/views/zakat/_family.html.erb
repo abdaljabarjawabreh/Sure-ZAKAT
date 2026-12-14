@@ -58,7 +58,7 @@
             <% end %>
             <% if person.dependant %>
               <% if person.can_pay %>
-                <%= render "zakat/pay_form", url: pay_zakat_dependant_path(person.dependant), hint: t(".pay_confirm", amount: money.(person.payable), name: person.name) %>
+                <%= render DS::Link.new(text: t("zakat.show.donate"), href: record_zakat_path(kind: "dependant", key: person.dependant.id), variant: :outline, size: :sm, frame: :modal) %>
               <% end %>
               <%= render DS::Link.new(variant: "icon", size: "sm", icon: "pencil", href: edit_zakat_dependant_path(person.dependant), frame: :modal, aria_label: t(".edit", name: person.name), title: t(".edit", name: person.name)) %>
             <% end %>
@@ -121,12 +121,12 @@
                 <%= render DS::Button.new(variant: "icon", size: "sm", icon: "undo-2", href: zakat_fitr_payment_path(person.key), method: :delete, aria_label: t(".fitr_undo", name: person.name), title: t(".fitr_undo", name: person.name)) %>
               </div>
             <% else %>
-              <%= render "zakat/pay_form", url: zakat_fitr_payments_path(person: person.key) %>
+              <%= render DS::Link.new(text: t("zakat.show.donate"), href: record_zakat_path(kind: "fitr", key: person.key), variant: :outline, size: :sm, frame: :modal) %>
             <% end %>
           </div>
         <% end %>
         <% if fitr.unpaid.size > 1 %>
-          <%= render "zakat/pay_form", url: zakat_fitr_payments_path, label: t(".fitr_pay_all", count: fitr.unpaid.size) %>
+          <%= render DS::Link.new(text: t(".fitr_pay_all", count: fitr.unpaid.size), href: record_zakat_path(kind: "fitr", key: "all"), variant: :outline, full_width: true, frame: :modal) %>
         <% end %>
       </div>
     </div>

@@ -38,6 +38,63 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     get zakat_path
     assert_response :success
     assert_empty @user.zakat_cycles
+    assert_no_payment_actions
+  end
+
+  test "an eligible running year offers an explicitly early payment" do
+    cash(10_000)
+    get zakat_path
+    assert_select "a[href=?]", donation_zakat_path, text: "Record early payment"
+
+    get donation_zakat_path
+    assert_response :success
+    assert_select "body", /Nothing is due now/
+    assert_select "input[type=submit][value=?]", "Record early payment"
+  end
+
+  test "a restricted running year shows the opening date instead of payment actions" do
+    @user.update_zakat_preferences(madhhab: "maliki")
+    cash(10_000)
+    get zakat_path
+    assert_no_payment_actions
+    opens_on = @user.zakat_cycles.open.sole.ends_on - 30
+    date = ApplicationController.helpers.format_date(opens_on, :default, format_code: @family.date_format)
+    assert_includes response.body, I18n.t("zakat.show.early_payment_on", date: date)
+  end
+
+  test "credit covering the entire early amount hides the payment actions" do
+    cash(10_000)
+    @user.zakat_payments.create!(status: "paid", amount: 250, currency: @family.currency, paid_on: Date.current)
+    get zakat_path
+    assert_no_payment_actions
+    get donation_zakat_path
+    assert_redirected_to zakat_path
+  end
+
+  test "a completed year still offers payment when current wealth drops below nisab" do
+    cash(100)
+    @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri",
+                               status: "due", matured_on: Date.current, matured_net: 10_000)
+    get zakat_path
+    assert_select "a[href=?]", donation_zakat_path, text: "Record payment"
+    get donation_zakat_path
+    assert_select "body", /outstanding Zakat for completed years/
+  end
+
+  test "the dialog identifies the early portion when one payment covers both kinds of year" do
+    cash(12_000)
+    @user.update_zakat_evaluated_on(Date.current)
+    @user.zakat_cycles.create!(started_on: Date.current - 355, ends_on: Date.yesterday, calendar: "hijri",
+                               status: "due", matured_on: Date.yesterday, matured_net: 10_000)
+    @user.zakat_cycles.create!(started_on: Date.yesterday, ends_on: Date.current + 353, calendar: "hijri",
+                               status: "active", lot_net: 10_000)
+    @user.zakat_cycles.create!(started_on: Date.current, ends_on: Date.current + 354, calendar: "hijri",
+                               status: "active", lot_net: 2_000)
+    get zakat_path
+    assert_select "a[href=?]", donation_zakat_path, text: "Record payment"
+    assert_select "body", /includes an early payment/
+    get donation_zakat_path
+    assert_select "body", /This includes \$250\.00 due now and \$50\.00 paid early/
   end
 
   test "reaching the nisab starts a year" do
@@ -141,7 +198,9 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     farm = @family.accounts.create!(name: "Wheat", balance: 0, currency: @family.currency, owner: @user,
                                     accountable: OtherAsset.new(zakat_category: "crops", zakat_quantity: 1_000, zakat_irrigation: "rain", zakat_harvested_on: Date.current))
     get zakat_path
-    assert_select "form[action=?]", pay_crop_zakat_path(account_id: farm.id)
+    assert_select "a[href=?]", record_zakat_path(kind: "crop", key: farm.id), text: "Record payment"
+    get record_zakat_path(kind: "crop", key: farm.id)
+    assert_select "body", /Paid in kind/
 
     post pay_crop_zakat_path(account_id: farm.id)
     assert_redirected_to zakat_path(tab: "logs")
@@ -205,6 +264,12 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+    def assert_no_payment_actions
+      assert_response :success
+      assert_select "a[href=?]", donation_zakat_path, count: 0
+      assert_select "a[href=?]", zakat_path(tab: "payments"), text: I18n.t("zakat.show.pay_in_parts"), count: 0
+    end
+
     def cash(amount)
       @family.accounts.create!(name: "Cash", balance: amount, currency: @family.currency, accountable: Depository.new, owner: @user)
     end

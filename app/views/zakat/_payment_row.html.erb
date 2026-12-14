@@ -19,7 +19,7 @@
       <%= render DS::Pill.new(label: payment.credit.zero? ? t(".counted") : t(".credit"), tone: payment.credit.zero? ? :green : :indigo, marker: false) %>
     <% else %>
       <%= render DS::Pill.new(label: t(".overdue"), tone: :red, marker: false) if payment.overdue? %>
-      <%= render "zakat/pay_form", url: pay_zakat_payment_path(payment) %>
+      <%= render DS::Link.new(text: t("zakat.show.donate"), href: record_zakat_path(kind: "instalment", key: payment.id), variant: :outline, size: :sm, frame: :modal) %>
     <% end %>
     <% unless payment.used? %>
       <%= render DS::Button.new(

@@ -17,4 +17,23 @@ module ZakatEnabled
     def require_zakat_enabled!
       redirect_to settings_preferences_path unless Current.user.zakat_enabled?
     end
+
+    # Every payment is recorded the same way as "Pay Zakat": who it went to, and where it was paid from
+    # (an account or cash), which adds the expense. Something paid in kind has no amount, so no expense.
+    def expense_error(amount, currency)
+      return unless amount.to_d.positive?
+      return :no_recipient if params[:recipient].to_s.strip.blank?
+
+      :no_account unless Zakat::PaymentExpense.new(user: Current.user, account_id: params[:account_id], currency: currency).usable?
+    end
+
+    def paid_to = params[:recipient].to_s.strip.first(200)
+
+    # Adds the expense for a payment just marked as paid. Call inside the transaction that marks it.
+    def add_expense!(amount, currency)
+      return unless amount.to_d.positive?
+
+      Zakat::PaymentExpense.new(user: Current.user, account_id: params[:account_id], currency: currency)
+        .record!(amount: amount, recipient: paid_to, note: params[:note].to_s.strip.first(200).presence)
+    end
 end

@@ -59,8 +59,8 @@ en:
         title: "Days left"
         body: "The Hawl is the year your wealth must stay at or above the nisab before Zakat is due. The ring shows how much of the year has passed, with the days left, and the dates it started and ends. Your school decides what happens if you dip below the nisab, and whether each amount you receive has its own year."
       amount:
-        title: "Zakat to pay"
-        body: "The Zakat on your money now, with any animals or crops owed in kind. Pay Zakat records it as an expense and in the Logs tab, and leaves that money out of the next calculation until its year would have ended. How early you may pay depends on your school."
+        title: "Zakat due now"
+        body: "The Zakat on your money now, with any animals or crops owed in kind. Recording a payment adds an expense and saves it in Logs. Early payment is optional and depends on your school."
       settings:
         title: "Nisab and year settings"
         body: "Choose what the nisab is measured by, set your own metal prices, pick the Hijri or Gregorian year, and decide how debts, interest and cryptocurrency are handled. Changes save as soon as you make them."
@@ -87,16 +87,18 @@ en:
     pay:
       nothing_due: There is no Zakat to pay yet.
     donation:
-      title: Pay Zakat
-      amount: Zakat to pay now
+      title: Record payment
+      title_early: Record early payment
+      amount: Amount to record
       recipient: Pay to
       account: Pay from
       recipient_placeholder: Who you are giving it to
       cash: Cash
       cash_account_name: Cash
       cash_hint: "Cash is recorded in a Cash account, created the first time you use it."
-      confirm_due: "%{amount} will be recorded as paid for the completed years."
-      confirm_early: "%{amount} will be recorded as paid. The money it was paid on stays out of the next calculation until %{date}."
+      confirm_due: "This covers the outstanding Zakat for completed years."
+      confirm_early: "Nothing is due now. This optional payment covers the assessed wealth until the end of its Zakat year."
+      confirm_mixed: "This includes %{due} due now and %{early} paid early."
       note: "Adds the payment as an expense in the account you choose, or in cash, and marks the Zakat as paid. It does not transfer money."
       confirm: Record payment
       cancel: Cancel
@@ -411,6 +413,10 @@ en:
         future: cannot be in the future for a payment already made
         below_nisab: Zakat cannot be paid ahead while your wealth is below the nisab.
         too_early: "This is more than you owe now, and your school does not allow paying earlier than %{days} days before the year ends."
+    record:
+      title: Record payment
+      everyone: "%{count} people"
+      in_kind_hint: "Paid in kind, so nothing is added to your transactions. It is kept in Logs."
     payment_row:
       no_recipient: Recipient not recorded
       counted: Counted
@@ -466,7 +472,6 @@ en:
       wealth: "%{amount} net"
       year_ends: "Year ends %{date}"
       expected: "%{amount} expected"
-      pay_confirm: "%{amount} will be recorded as paid for %{name}."
       edit: "Edit %{name}"
       share: Show my Zakat to my family
       share_hint: Family members with their own login see your net wealth, year end and Zakat totals here, not your accounts.
@@ -484,8 +489,8 @@ en:
       price_per_kg_hint: Your school accepts the value in money. Enter the local price to see it.
       fitr_undo: "Undo for %{name}"
       fitr_pay_all:
-        one: "Mark %{count} person as paid"
-        other: "Mark all %{count} people as paid"
+        one: "Record payment for %{count} person"
+        other: "Record payment for all %{count} people"
     why:
       price_estimated: "Price estimated: no gold or silver price is stored for the first days of your Zakat year, so today's price is used for them."
       amount: Amount
@@ -726,16 +731,19 @@ en:
       receipts_title: Money received, each with its own year
       received: Received on
       receipts_more: and %{count} more, soonest first
-      amount_title: Zakat to pay
+      amount_title: Zakat due now
       paid_on: "Paid %{date}"
       expected: "Not due yet: %{amount} if nothing changes until the year ends."
-      pay: Mark as paid
-      donate: Pay Zakat
+      pay: Record payment
+      donate: Record payment
+      donate_early: Record early payment
+      includes_early: "The payment total of %{amount} includes an early payment."
       donate_hint: "Adds the payment as an expense and marks the Zakat as paid. It does not transfer money."
       year_ending: "Year ending %{date}"
       interest_matched: Transactions taken to be interest
       interest_more: "and %{count} more"
       pay_too_early: "Your school does not allow paying earlier than %{days} days before the year ends."
+      early_payment_on: "Under your school’s rules, early payment becomes available on %{date}."
       calendar: Year calendar
       subtitle: Worked out with %{madhhab} rules.
       subtitle_no_madhhab: Worked out from your accounts.

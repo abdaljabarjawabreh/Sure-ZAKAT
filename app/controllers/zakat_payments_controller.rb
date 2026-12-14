@@ -21,7 +21,12 @@ class ZakatPaymentsController < ApplicationController
 
   # A planned payment that has now been given.
   def pay
+    if (error = expense_error(@payment.amount, @payment.currency))
+      return redirect_to zakat_path(tab: "payments"), alert: t("zakat.donate.#{error}")
+    end
+
     error = nil
+    entry = nil
     Current.user.with_lock do
       @payment.reload
       next if @payment.paid?
@@ -30,8 +35,10 @@ class ZakatPaymentsController < ApplicationController
       next if error
 
       @payment.update!(status: "paid", paid_on: Date.current)
+      entry = add_expense!(@payment.amount, @payment.currency)
       @tracker.refresh!
     end
+    entry&.sync_account_later
     redirect_to zakat_path(tab: "payments"), error ? { alert: error } : { notice: t(".paid") }
   end
 

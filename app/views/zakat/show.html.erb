@@ -135,7 +135,7 @@
                 <%= render "zakat/heading", icon: "hand-coins", title: t(".amount_title") %>
                 <%= render DS::Pill.new(label: rate_label, tone: :gray) %>
               </div>
-              <p class="text-3xl font-semibold text-primary privacy-sensitive"><%= money.(@tracker.remaining_due, precision: 2) %></p>
+              <p class="text-3xl font-semibold text-primary privacy-sensitive"><%= money.(@remaining_due, precision: 2) %></p>
               <% if @tracker.credit.positive? %>
                 <p class="text-sm text-secondary privacy-sensitive"><%= t(".credit", amount: money.(@tracker.credit, precision: 2)) %></p>
               <% end %>
@@ -163,9 +163,12 @@
                   <% end %>
                 </div>
               <% end %>
-              <% if cycle && @can_pay %>
+              <% if @payable.positive? %>
+                <% if @mixed_payment %>
+                  <p class="text-sm text-secondary privacy-sensitive"><%= t(".includes_early", amount: format_money(Money.new(@payable, currency))) %></p>
+                <% end %>
                 <%= render DS::Link.new(
-                      text: t(".donate"),
+                      text: t(@early_only ? ".donate_early" : ".donate"),
                       icon: "hand-heart",
                       href: donation_zakat_path,
                       variant: :primary,
@@ -173,11 +176,11 @@
                       full_width: true
                     ) %>
                 <p class="text-xs text-secondary"><%= t(".donate_hint") %></p>
-              <% elsif cycle && !calc.rules.early_payment_allowed?(cycle.days_left) %>
-                <%= render DS::Alert.new(message: t(".pay_too_early", days: calc.rules.early_payment_days), variant: :info) %>
-              <% end %>
-              <% if cycle && Current.user.zakat_planning_enabled? %>
-                <%= render DS::Link.new(text: t(".pay_in_parts"), href: zakat_path(tab: "payments"), variant: :outline, full_width: true, data: { turbo_frame: "_top" }) %>
+                <% if Current.user.zakat_planning_enabled? %>
+                  <%= render DS::Link.new(text: t(".pay_in_parts"), href: zakat_path(tab: "payments"), variant: :outline, full_width: true, data: { turbo_frame: "_top" }) %>
+                <% end %>
+              <% elsif @early_payment_on %>
+                <%= render DS::Alert.new(message: t(".early_payment_on", date: format_date(@early_payment_on)), variant: :info) %>
               <% end %>
             <% end %>
           </div>
@@ -254,7 +257,7 @@
             <%= render DS::Card.new(class: "gap-4", data: tour.("due")) do %>
               <%= render "zakat/heading", icon: "coins", title: t(".due_title") %>
               <div class="space-y-3">
-                <%= render "zakat/due_row", icon: "banknote", label: t(".money_due", rate: rate_label), value: money.(@tracker.remaining_due, precision: 2), why: "money_due" %>
+                <%= render "zakat/due_row", icon: "banknote", label: t(".money_due", rate: rate_label), value: money.(@remaining_due, precision: 2), why: "money_due" %>
                 <% @herds.each do |herd| %>
                   <%= render "zakat/due_row", icon: "paw-print",
                       label: t(".herd_label", name: herd.name, category: t("zakat.categories.#{herd.category}"), count: herd.count),
@@ -269,7 +272,7 @@
                               (t(".crop_debt", kg: zakat_kilos(harvest.due_kg)) if harvest.debt_needs_scholar && harvest.owed?),
                               (t(".crop_no_nisab") if calc.rules.hanafi?) ].compact.join(" ").presence,
                       paid_on: harvest.payment&.paid_on,
-                      pay_path: (pay_crop_zakat_path(account_id: harvest.account.id) if harvest.owed?),
+                      pay_path: (record_zakat_path(kind: "crop", key: harvest.account.id) if harvest.owed?),
                       why: "crops" %>
                 <% end %>
               </div>

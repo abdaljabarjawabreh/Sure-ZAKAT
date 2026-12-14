@@ -80,8 +80,23 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_equal 3, @user.zakat_payments.planned.count
 
     payment = @user.zakat_payments.planned.order(:planned_on).first
-    post pay_zakat_payment_path(payment)
+    get zakat_path(tab: "payments")
+    assert_select "a[href=?]", record_zakat_path(kind: "instalment", key: payment.id), text: "Record payment"
+    get record_zakat_path(kind: "instalment", key: payment.id)
+    assert_response :success
+
+    assert_no_difference "Entry.count" do
+      post pay_zakat_payment_path(payment), params: { recipient: "Charity" }
+    end
+    assert_equal "planned", payment.reload.status, "nothing is recorded without saying where it was paid from"
+
+    assert_difference "Entry.where(entryable_type: 'Transaction').count", 1 do
+      post pay_zakat_payment_path(payment), params: { recipient: "Charity", account_id: Zakat::PaymentExpense::CASH }
+    end
     assert payment.reload.paid?
+    expense = Entry.order(:created_at).last
+    assert_equal 30, expense.amount
+    assert_equal true, expense.entryable.extra[Zakat::PAYMENT_MARKER]
 
     delete zakat_payment_path(payment)
     assert_equal 2, @user.zakat_payments.count
@@ -160,7 +175,15 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=checkbox][checked][value='#{@cash.id}']"
 
     get zakat_path(tab: "family")
-    post pay_zakat_dependant_path(person)
+    assert_select "a[href=?]", record_zakat_path(kind: "dependant", key: person.id), text: "Record payment"
+    get record_zakat_path(kind: "dependant", key: person.id)
+    assert_response :success
+    post pay_zakat_dependant_path(person), params: { recipient: "Charity" }
+    assert_empty person.zakat_cycles.paid, "nothing is recorded without saying where it was paid from"
+
+    assert_difference "Entry.where(entryable_type: 'Transaction').count", 1 do
+      post pay_zakat_dependant_path(person), params: { recipient: "Charity", account_id: Zakat::PaymentExpense::CASH }
+    end
     assert_equal 250, person.zakat_cycles.paid.sole.paid_amount
     assert_empty @user.zakat_cycles.paid
 
@@ -176,9 +199,15 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_not ZakatDependant.exists?(name: "New")
   end
 
-  test "marks Zakat al-Fitr as paid and undoes it" do
+  test "records Zakat al-Fitr, with its expense when paid by value, and undoes it" do
     @user.zakat_dependants.create!(name: "Omar", relation: "child")
-    post zakat_fitr_payments_path
+    get record_zakat_path(kind: "fitr", key: "all")
+    assert_response :success
+    assert_select "body", /kg/
+
+    assert_no_difference "Entry.count" do
+      post zakat_fitr_payments_path
+    end
     assert_equal 2, @user.zakat_fitr_payments.count
     delete zakat_fitr_payment_path("self")
     assert_equal 1, @user.zakat_fitr_payments.count
@@ -197,6 +226,11 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
       assert_response :not_found
     end
     assert_equal "due", year.reload.status
+
+    get record_zakat_path(kind: "dependant", key: person.id)
+    assert_redirected_to zakat_path
+    get record_zakat_path(kind: "instalment", key: payment.id)
+    assert_redirected_to zakat_path
   end
 
   test "saves the reminder, sharing and Zakat al-Fitr choices" do

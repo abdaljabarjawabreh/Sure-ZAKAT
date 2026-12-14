@@ -514,6 +514,7 @@ Rails.application.routes.draw do
     post :pay_crop
     get :donation
     post :donate
+    get :record
     post :tour_seen
   end
   resources :zakat_payments, path: "zakat/payments", only: %i[new create destroy] do

@@ -35,15 +35,27 @@ class ZakatDependantsController < ApplicationController
     redirect_to zakat_path(tab: "family"), notice: t(".archived")
   end
 
-  # Marks the Zakat on this person's money as paid.
+  # Records the Zakat on this person's money as paid, with its expense.
   def pay
     tracker = Zakat::Tracker.new(@dependant)
     tracker.refresh!
-    if !@dependant.archived? && !@dependant.exempt? && tracker.pay!
-      redirect_to zakat_path(tab: "family"), notice: t(".paid")
-    else
-      redirect_to zakat_path(tab: "family"), alert: t(".nothing_due")
+    amount = tracker.payable_remaining
+    return redirect_to zakat_path(tab: "family"), alert: t(".nothing_due") if @dependant.archived? || @dependant.exempt? || !amount.positive?
+
+    if (error = expense_error(amount, tracker.calculator.currency))
+      return redirect_to zakat_path(tab: "family"), alert: t("zakat.donate.#{error}")
     end
+
+    entry = nil
+    Account.transaction do
+      raise ActiveRecord::Rollback unless tracker.pay!(recipient: paid_to.presence)
+
+      entry = add_expense!(amount, tracker.calculator.currency)
+    end
+    return redirect_to zakat_path(tab: "family"), alert: t(".nothing_due") unless entry
+
+    entry.sync_account_later
+    redirect_to zakat_path(tab: "family"), notice: t(".paid")
   end
 
   private

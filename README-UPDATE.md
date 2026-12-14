@@ -78,47 +78,57 @@ again.
 
 ### The problem
 
-There were two ways to pay: **Mark as paid**, which only ticked the year off, and **Pay Zakat**,
-which also added an expense. Someone who marked it as paid and then really paid from their bank
-had no record of it in their transactions. Someone who used Pay Zakat and later got the same
-payment from their bank (Sure syncs bank transactions) would end up with it twice, and the
-spending totals would be wrong. There was also no way to say "I paid in cash", and every payment
-asked you to tick "I intend this as Zakat" before it would go through.
+There were two buttons, **Mark as paid** and **Pay Zakat**. Mark as paid only ticked the year
+off, so the money never appeared in your transactions. Pay Zakat added the expense, but if your
+bank later sent the same payment, you'd see it twice. You also couldn't say "I paid in cash",
+and every payment made you tick an "I intend this as Zakat" box.
 
 ### What I did
 
-- One button, **Pay Zakat**. You say who it's for and where you paid from: one of your bank
-  accounts, or **Cash**. Either way it adds an expense under a "Zakat" category and marks the
-  year as paid. Both happen together or not at all.
-- Cash is recorded in a Cash account that Sure creates the first time you use it. It doesn't
-  matter whether you really paid. It's what you told Sure.
-- When the bank later reports the same payment (same account, same amount, within 7 days), Sure
-  joins it to the entry you already have instead of adding a second one. It keeps your Zakat
-  name and category.
-- A Cash account can't go below zero in real life, so if it does, the Zakat calculation treats it
-  as zero. Otherwise paying Zakat in cash would quietly lower next year's Zakat.
-- The "I intend this as Zakat" tick box is gone everywhere, and the database columns that
-  stored it are removed (new migration, I haven't run it).
+- **One button: Record payment.** It asks who you paid and from where: a bank account or Cash.
+  It adds an expense (category "Zakat") and marks the Zakat as paid, both or neither.
+- It works the same for your own Zakat, crops, family members, Fitr and planned instalments.
+  Crops and Fitr paid as food have no money amount, so they only get logged, not added to
+  your transactions.
+- If your bank later sends that payment (same account, same amount, within 7 days), Sure joins
+  it to your entry instead of adding a second one.
+- Cash goes in a Cash account that Sure creates the first time. If it goes below zero, Zakat
+  counts it as zero, so paying in cash doesn't lower next year's Zakat.
+- The "I intend this" tick box is gone, and its database columns are removed (new migration,
+  not run yet).
 
 ### Why this way
 
-Recording a payment and recording the money leaving your account are the same event, so they
-should be one action. Two buttons meant someone could do one and forget the other.
+Paying and recording the money leaving your account are one event, so they're one action.
+For duplicates I reused what Sure already does for bills you enter by hand. The cost: a small
+change in Sure's own file `provider_import_adapter.rb`, which could conflict when merging a
+future update from Sure.
 
-For duplicates I reused what Sure already does for bank imports (it already links a bank
-transaction to a bill you entered by hand), so a Zakat payment is treated like one of those.
-That means a small change in one of Sure's own files (`provider_import_adapter.rb`). The
-trade-off is that a future update from Sure could conflict there. I kept the change to one
-small method and one line, with tests, so it's easy to re-apply.
+The repo's rules document still says the intention is required. I didn't edit it, because it's
+the source of the rules. I noted the difference in `docs/zakat.md`.
 
-The tick box: you asked for it removed, so I did. Note that the Zakat rules document in the
-repo lists the intention as a condition and suggests a required field. I didn't edit that
-document, because it's the source of the rules. I did change `docs/zakat.md` to say the app no
-longer asks.
+## 5. The payment button only shows when it makes sense
 
-### Not done
+### The problem
 
-The other "Mark as paid" buttons (crops, family members, Fitr, planned instalments) still only
-record the Zakat and don't add an expense. They just lost the tick box. I left them because
-each one has its own amount and rules, and I'd want to look at them one by one before changing
-how they touch someone's accounts.
+The page could show "$0 due" next to a payment button, which made an optional early payment
+look required.
+
+### What I did
+
+The button says **Record payment** when a finished year is unpaid and **Record early payment**
+when nothing is due yet. If your school doesn't allow paying early yet, the page shows the first
+date you can. If you've already paid enough, the button is hidden. The same rules apply to the
+buttons for crops, family, Fitr and instalments.
+
+## 6. The dashboard shows the same amount as the Zakat page
+
+### The problem
+
+With $250 of Zakat and $100 already paid, the dashboard said $250 while the Zakat page said
+$150. It also rounded to whole dollars.
+
+### What I did
+
+The dashboard now shows what's still left to pay ($150.00), with cents, and takes advance
+payments off the estimate for a year that isn't finished.

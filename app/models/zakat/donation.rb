@@ -1,14 +1,9 @@
 # Pays the Zakat owed now to a recipient the user names, from one of the user's accounts or in cash: records
-# the money as an expense on that account and marks the cycles as paid, together or not at all.
+# the money as an expense (Zakat::PaymentExpense) and marks the cycles as paid, together or not at all.
 #
-# This records the payment. It does not transfer money: the user still sends it.
-#
-# The expense carries Zakat::PAYMENT_MARKER, so that when the bank later reports the same payment,
-# Account::ProviderImportAdapter links it to this entry instead of adding a second one.
+# This records the payment. It does not transfer money.
 class Zakat::Donation
-  # Sent as `account_id` to pay in cash. Cash is recorded on the user's Cash account, which is
-  # created the first time it is needed.
-  CASH = "cash".freeze
+  CASH = Zakat::PaymentExpense::CASH
 
   # A plain error, not ActiveRecord::Rollback: the transaction block would swallow that one silently.
   Halt = Class.new(StandardError)
@@ -21,23 +16,16 @@ class Zakat::Donation
     @user = user
     @recipient = recipient.to_s.strip.first(200)
     @note = note.to_s.strip.first(200).presence
-    @cash = account_id.to_s == CASH
-    @account = Zakat::Donation.accounts_for(user).find_by(id: account_id) unless @cash
+    @expense = Zakat::PaymentExpense.new(user: user, account_id: account_id, currency: Zakat::Calculator.new(user).currency)
   end
 
-  # Accounts money can be paid from: writable, open, in the currency Zakat is worked out in.
-  def self.accounts_for(user, currency = Zakat::Calculator.new(user).currency)
-    user.accessible_accounts.writable_by(user).visible.where(accountable_type: "Depository", currency: currency)
-  end
+  def self.accounts_for(user, currency = Zakat::Calculator.new(user).currency) = Zakat::PaymentExpense.accounts_for(user, currency)
 
-  # The Cash accounts among those: where a cash payment is recorded when there is one.
-  def self.cash_accounts_for(user, currency = Zakat::Calculator.new(user).currency)
-    accounts_for(user, currency).where(accountable_id: Depository.where(subtype: "cash").select(:id))
-  end
+  def self.cash_accounts_for(user, currency = Zakat::Calculator.new(user).currency) = Zakat::PaymentExpense.cash_accounts_for(user, currency)
 
   def call
     return failure(:no_recipient) if @recipient.blank?
-    return failure(:no_account) unless @cash || @account
+    return failure(:no_account) unless @expense.usable?
 
     entry = nil
     amount = nil
@@ -50,14 +38,7 @@ class Zakat::Donation
       cycle = tracker.pay!(recipient: @recipient)
       raise Halt, :nothing_due unless cycle
 
-      account = @account || cash_account
-      # user_modified keeps a later bank sync from renaming or recategorising what the user paid as Zakat.
-      entry = account.entries.new(
-        name: "Zakat: #{@recipient}", date: Date.current, amount: amount, currency: account.currency, user_modified: true,
-        notes: [ "Zakat paid to #{@recipient}", @note ].compact.join(". "), entryable_type: "Transaction",
-        entryable_attributes: { category_id: category.id, extra: { Zakat::PAYMENT_MARKER => true } }
-      )
-      entry.save!
+      entry = @expense.record!(amount: amount, recipient: @recipient, note: @note)
       cycle.update!(snapshot: (cycle.snapshot || {}).merge("recipient" => { "name" => @recipient }, "note" => @note, "entry_id" => entry.id))
     end
 
@@ -70,23 +51,5 @@ class Zakat::Donation
   end
 
   private
-
-    # Its own category, so the cash flow and budgets show Zakat as a line of its own.
-    def category
-      family = @user.family
-      family.categories.find_by(name: I18n.t("zakat.category_name")) ||
-        family.categories.create!(name: I18n.t("zakat.category_name"), color: "#805dee", lucide_icon: "hand-heart")
-    end
-
-    # The user's Cash account, or a new one. It starts empty: a payment takes it below zero, which
-    # Zakat reads as nothing (see Zakat::Calculator#deposit_counted) rather than as less wealth.
-    def cash_account
-      self.class.cash_accounts_for(@user).order(:created_at).first || Account.create_and_sync(
-        { family: @user.family, owner: @user, name: I18n.t("zakat.donation.cash_account_name"), balance: 0,
-          currency: @user.family.currency, accountable_type: "Depository", subtype: "cash", accountable_attributes: {} },
-        skip_initial_sync: true
-      )
-    end
-
     def failure(error) = Result.new(ok: false, error: error, entry: nil, amount: nil)
 end

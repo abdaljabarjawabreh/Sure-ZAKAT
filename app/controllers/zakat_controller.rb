@@ -19,7 +19,11 @@ class ZakatController < ApplicationController
     @cycle = @tracker.open_cycle
     @due_years = @cycles.select(&:due?).map { |c| [ c, @tracker.amount_due(c) ] }
     @expected_amount = @tracker.expected_amount
-    @can_pay = @tracker.payable_cycles.any?
+    set_payment_state(@tracker)
+    if @payable.zero? && @cycle && !@calculator.rules.early_payment_allowed?(@cycle.days_left) &&
+        @calculator.nisab_reached? && @expected_amount > @tracker.advance_credit
+      @early_payment_on = @cycle.ends_on - @calculator.rules.early_payment_days
+    end
     @payments = Current.user.zakat_cycles.paid.logged.newest_first
     @kind_payments = Current.user.zakat_kind_payments.newest_first.select { |p| flag?(p.kind == "crop" ? "crops" : "livestock") }
     @herd_tracker = Zakat::HerdTracker.new(Current.user, calculator: @calculator)
@@ -78,18 +82,17 @@ class ZakatController < ApplicationController
     send_data Zakat::Schedule.new(Current.user, tracker: tracker).to_ical, filename: "zakat.ics", type: "text/calendar", disposition: "attachment"
   end
 
-  # The "Pay Zakat" dialog: pick an organisation and the account to pay from.
+  # Record a payment already given, including any eligible early amount.
   def donation
     calculator = Zakat::Calculator.new(Current.user)
     tracker = Zakat::Tracker.new(Current.user, calculator: calculator)
     tracker.refresh!
-    @amount = tracker.payable_remaining
+    set_payment_state(tracker)
     @currency = calculator.currency
     @accounts = Zakat::Donation.accounts_for(Current.user, @currency).order(:name)
     # Paying in cash is offered until there is a Cash account to choose from the list.
     @cash_option = Zakat::Donation.cash_accounts_for(Current.user, @currency).none?
-    @cycle = tracker.open_cycle
-    redirect_to zakat_path, alert: t("zakat.pay.nothing_due") unless @amount.positive?
+    redirect_to zakat_path, alert: t("zakat.pay.nothing_due") unless @payable.positive?
   end
 
   # Records the Zakat as paid to the named recipient, from the chosen account or in cash.
@@ -105,7 +108,17 @@ class ZakatController < ApplicationController
     end
   end
 
-  # Marks one harvest's crop as paid.
+  # The dialog for recording one payment other than the Zakat on your own money: a crop, a family
+  # member, Fitr or a planned instalment. Everything shown is worked out here, not taken from the request.
+  def record
+    @target = record_target(params[:kind].to_s, params[:key].to_s)
+    return redirect_to zakat_path, alert: t("zakat.pay.nothing_due") unless @target
+
+    @accounts = Zakat::PaymentExpense.accounts_for(Current.user, @target.currency).order(:name) if @target.amount
+    @cash_option = @target.amount && Zakat::PaymentExpense.cash_accounts_for(Current.user, @target.currency).none?
+  end
+
+  # Records one harvest's crop as paid. A crop is paid in kind, so there is no expense.
   def pay_crop
     if Zakat::Calculator.new(Current.user).pay_crop!(params[:account_id].to_s)
       redirect_to zakat_path(tab: "logs"), notice: t(".paid")
@@ -121,6 +134,52 @@ class ZakatController < ApplicationController
   end
 
   private
+    # What `record` offers: where the form is sent, and what is being paid. `amount` is nil when paid in kind.
+    RecordTarget = Data.define(:title, :name, :url, :amount, :currency, :in_kind)
+
+    def record_target(kind, key)
+      user = Current.user
+      currency = user.family.currency
+      case kind
+      when "dependant"
+        return unless user.zakat_family_enabled?
+
+        person = user.zakat_dependants.find_by(id: key)
+        tracker = person && !person.archived? && !person.exempt? && Zakat::Tracker.new(person)
+        return unless tracker
+
+        tracker.refresh!
+        amount = tracker.payable_remaining
+        RecordTarget.new(t("zakat.record.title"), person.name, pay_zakat_dependant_path(person), amount, tracker.calculator.currency, nil) if amount.positive?
+      when "instalment"
+        return unless user.zakat_planning_enabled?
+
+        payment = user.zakat_payments.find_by(id: key, status: "planned")
+        RecordTarget.new(t("zakat.record.title"), payment.recipient.presence || t("zakat.payment_row.no_recipient"), pay_zakat_payment_path(payment), payment.amount, payment.currency, nil) if payment
+      when "fitr"
+        return unless user.zakat_family_enabled?
+
+        fitr = Zakat::Fitr.new(user)
+        chosen = fitr.unpaid.select { |person| key == "all" || person.key == key }
+        return if chosen.empty?
+
+        url = zakat_fitr_payments_path(key == "all" ? {} : { person: key })
+        name = chosen.one? ? chosen.first.name : t("zakat.record.everyone", count: chosen.size)
+        value = fitr.value_each && fitr.value_each * chosen.size
+        RecordTarget.new(t("zakat.record.title"), name, url, value, fitr.currency, (value ? nil : t("zakat.show.crop_kg", kg: helpers.zakat_kilos(fitr.kilos_each * chosen.size))))
+      when "crop"
+        harvest = Zakat::Calculator.new(user).harvests.find { |h| h.account.id == key && h.owed? }
+        RecordTarget.new(t("zakat.record.title"), harvest.account.name, pay_crop_zakat_path(account_id: key), nil, currency, t("zakat.show.crop_kg", kg: helpers.zakat_kilos(harvest.due_kg))) if harvest
+      end
+    end
+
+    def set_payment_state(tracker)
+      @remaining_due = tracker.remaining_due
+      @payable = tracker.payable_remaining
+      @early_only = @remaining_due.zero?
+      @mixed_payment = @remaining_due.positive? && @payable > @remaining_due
+    end
+
     def flag?(name) = Current.user.public_send(:"zakat_#{name}_enabled?")
 
     def scenario_for(tracker)
