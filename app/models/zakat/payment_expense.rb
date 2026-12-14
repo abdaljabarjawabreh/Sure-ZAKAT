@@ -7,6 +7,7 @@ class Zakat::PaymentExpense
   # Sent as `account_id` to pay in cash. Cash is recorded on the user's Cash account, created the
   # first time it is needed.
   CASH = "cash".freeze
+  AccountUnavailable = Class.new(StandardError)
 
   # Accounts money can be paid from: writable, open, in the given currency.
   def self.accounts_for(user, currency)
@@ -22,16 +23,16 @@ class Zakat::PaymentExpense
     @user = user
     @currency = currency
     @cash = account_id.to_s == CASH
-    @account = self.class.accounts_for(user, currency).find_by(id: account_id) unless @cash
+    @account_id = account_id.to_s
   end
 
   # False when the chosen account is not one the user can pay from.
-  def usable? = @cash || @account.present?
+  def usable? = @cash || self.class.accounts_for(@user, @currency).exists?(id: @account_id)
 
   # Adds the expense and returns its entry. Call inside the transaction that marks the Zakat as paid,
   # then `sync_account_later` on the entry once it has committed.
   def record!(amount:, recipient:, note: nil)
-    account = @account || cash_account
+    account = @cash ? cash_account : locked_account(@account_id)
     # user_modified keeps a later bank sync from renaming or recategorising what the user paid as Zakat.
     entry = account.entries.new(
       name: "Zakat: #{recipient}", date: Date.current, amount: amount, currency: account.currency, user_modified: true,
@@ -43,6 +44,19 @@ class Zakat::PaymentExpense
   end
 
   private
+    # The account picker uses DISTINCT and a left join, which cannot be locked
+    # directly. Lock the source and, for a shared account, its permission row.
+    def locked_account(id)
+      account = @user.family.accounts.visible.where(accountable_type: "Depository", currency: @currency).lock.find_by(id: id)
+      raise AccountUnavailable unless account
+      return account if account.owner_id == @user.id
+
+      share = account.account_shares.lock.find_by(user_id: @user.id)
+      raise AccountUnavailable unless share&.can_edit?
+
+      account
+    end
+
     # Its own category, so the cash flow and budgets show Zakat as a line of its own.
     def category
       family = @user.family
@@ -53,7 +67,10 @@ class Zakat::PaymentExpense
     # The user's Cash account, or a new one. It starts empty: a payment takes it below zero, which
     # Zakat reads as nothing (see Zakat::Calculator#deposit_counted) rather than as less wealth.
     def cash_account
-      self.class.cash_accounts_for(@user, @currency).order(:created_at).first || Account.create_and_sync(
+      existing = self.class.cash_accounts_for(@user, @currency).order(:created_at).first
+      return locked_account(existing.id) if existing
+
+      Account.create_and_sync(
         { family: @user.family, owner: @user, name: I18n.t("zakat.donation.cash_account_name"), balance: 0,
           currency: @currency, accountable_type: "Depository", subtype: "cash", accountable_attributes: {} },
         skip_initial_sync: true

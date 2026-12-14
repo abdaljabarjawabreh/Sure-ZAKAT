@@ -25,6 +25,35 @@ class Zakat::DonationConcurrencyTest < ActiveSupport::TestCase
     @family.destroy
   end
 
+  test "removing credit loaded before settlement cannot delete it after allocation" do
+    credit = @user.zakat_payments.create!(status: "paid", amount: 100, currency: "USD", paid_on: Date.current)
+    tracker = Zakat::Tracker.new(@user)
+    tracker.refresh!
+    token = Zakat::PaymentReview.new(@user, tracker).token
+    ready = Concurrent::CountDownLatch.new(1)
+    removal = nil
+
+    @user.with_lock do
+      removal = Thread.new do
+        ActiveRecord::Base.connection_pool.with_connection do
+          payment = ZakatPayment.find(credit.id)
+          ready.count_down
+          payment.remove_if_unused
+        end
+      end
+      assert ready.wait(10)
+      result = Zakat::Donation.new(user: @user, recipient: "Local committee", account_id: @account.id, review_token: token).call
+      assert result.ok?, result.error.to_s
+      assert_equal 150, result.entry.amount
+    end
+
+    assert_equal false, removal.value
+    assert_equal 100, credit.reload.applied
+    assert_equal 250, @user.zakat_payments.sum(:amount)
+  ensure
+    removal&.join
+  end
+
   test "two simultaneous submissions of one review record a single expense" do
     tracker = Zakat::Tracker.new(@user)
     tracker.refresh!

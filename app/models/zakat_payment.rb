@@ -34,6 +34,18 @@ class ZakatPayment < ApplicationRecord
   # Once part of it has closed a year, it is part of that year's record.
   def used? = applied.positive?
 
+  # Allocation and removal take the same holder lock. A payment loaded before
+  # the lock was acquired may have been applied while this request waited.
+  def remove_if_unused
+    (zakat_dependant || user).with_lock do
+      lock!
+      next false if used?
+
+      destroy!
+      true
+    end
+  end
+
   def overdue? = !paid? && planned_on < Date.current
 
   private

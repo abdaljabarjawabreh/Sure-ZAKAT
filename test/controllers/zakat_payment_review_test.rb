@@ -23,6 +23,7 @@ class ZakatPaymentReviewTest < ActionDispatch::IntegrationTest
     assert_equal 250, reviewed.amount
     assert_equal "USD", reviewed.currency
     assert_select "body", /\$250\.00/
+    assert_select "select[name=account_id][required] option:first-child[value='']", text: I18n.t("zakat.donation.choose_account")
   end
 
   test "an unchanged payment is recorded as reviewed" do
@@ -120,10 +121,30 @@ class ZakatPaymentReviewTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_includes response.body, "Your Zakat currency has changed"
     assert_includes response.body, "no longer available"
-    assert_nil dialog.at("select[name=account_id] option[selected]")
+    select = dialog.at("select[name=account_id][required]")
+    assert_nil select.at("option[selected]")
+    assert_equal "", select.at("option:first-child")["value"]
 
     assert_difference "Entry.count", 1 do
       donate(dialog.at("input[name=review_token]")["value"], account_id: euro.id)
+    end
+  end
+
+  test "an unavailable account cannot be replaced without a choice" do
+    token = open_dialog
+    other = @family.accounts.create!(name: "Other", balance: 0, currency: @family.currency, accountable: Depository.new, owner: @user)
+    @bank.update!(status: "disabled")
+
+    assert_no_stale_writes { donate(token, note: "Keep this") }
+    assert_response :unprocessable_entity
+    assert_includes response.body, "no longer available"
+    assert_equal "Keep this", dialog.at("input[name=note]")["value"]
+    assert_equal "", dialog.at("select[name=account_id][required] option:first-child")["value"]
+    assert_nil dialog.at("select[name=account_id] option[selected]")
+    fresh = dialog.at("input[name=review_token]")["value"]
+    assert_no_stale_writes { donate(fresh, account_id: "") }
+    assert_difference "other.entries.count", 1 do
+      donate(fresh, account_id: other.id)
     end
   end
 

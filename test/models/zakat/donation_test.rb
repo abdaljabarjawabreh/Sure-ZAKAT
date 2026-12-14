@@ -20,6 +20,36 @@ class Zakat::DonationTest < ActiveSupport::TestCase
     end
   end
 
+  test "a source that changed currency after the request started cannot consume credit" do
+    credit = @user.zakat_payments.create!(status: "paid", amount: 100, currency: @family.currency, paid_on: Date.current)
+    source = @family.accounts.create!(name: "Wallet", balance: 0, currency: @family.currency, accountable: Depository.new, owner: @user)
+    request = Zakat::Donation.new(user: @user, recipient: @recipient, account_id: source.id, review_token: review_token)
+    source.update_column(:currency, "EUR")
+
+    assert_no_difference [ "Entry.count", "Account.count", "ZakatPayment.count" ] do
+      Account.transaction do
+        assert_equal :no_account, request.call.error
+      end
+    end
+    assert_equal 0, credit.reload.applied
+    assert_equal "due", @cycle.reload.status
+  end
+
+  test "a shared account requires full control when the expense is written" do
+    source = @family.accounts.create!(name: "Shared", balance: 0, currency: @family.currency, accountable: Depository.new, owner: users(:family_member))
+    share = source.account_shares.create!(user: @user, permission: "full_control")
+    request = Zakat::Donation.new(user: @user, recipient: @recipient, account_id: source.id, review_token: review_token)
+    share.update!(permission: "read_write")
+
+    assert_no_difference [ "Entry.count", "Account.count", "ZakatPayment.count" ] do
+      assert_equal :no_account, request.call.error
+    end
+    assert_equal "due", @cycle.reload.status
+
+    share.update!(permission: "full_control")
+    assert_equal source.id, donate(account_id: source.id).entry.account_id
+  end
+
   test "with nothing payable it records nothing" do
     token = review_token
     @cycle.update!(status: "paid", paid_on: Date.current, paid_amount: 250, paid_net: 10_000, currency: @family.currency)

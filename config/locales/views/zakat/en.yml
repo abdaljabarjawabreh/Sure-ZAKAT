@@ -102,6 +102,7 @@ en:
       note: "Adds the payment as an expense in the account you choose, or in cash, and marks the Zakat as paid. It does not transfer money."
       confirm: Record payment
       cancel: Cancel
+      choose_account: Choose where you paid from
       account_unavailable: "The account you chose is no longer available. Choose another one."
       changed:
         before: Previously reviewed

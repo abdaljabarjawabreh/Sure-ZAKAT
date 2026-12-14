@@ -4,6 +4,10 @@ module ZakatEnabled
 
   included do
     before_action :require_zakat_enabled!
+
+    rescue_from Zakat::PaymentExpense::AccountUnavailable do
+      redirect_to zakat_path, alert: t("zakat.donation.account_unavailable")
+    end
   end
 
   class_methods do

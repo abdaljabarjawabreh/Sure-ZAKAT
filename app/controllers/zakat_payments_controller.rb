@@ -43,11 +43,10 @@ class ZakatPaymentsController < ApplicationController
   end
 
   def destroy
-    if @payment.used?
-      redirect_to zakat_path(tab: "payments"), alert: t(".used")
-    else
-      @payment.destroy!
+    if @payment.remove_if_unused
       redirect_to zakat_path(tab: "payments"), notice: t(".removed")
+    else
+      redirect_to zakat_path(tab: "payments"), alert: t(".used")
     end
   end
 

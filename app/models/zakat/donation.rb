@@ -21,7 +21,7 @@ class Zakat::Donation
     @reviewed = Zakat::PaymentReview.reviewed(review_token, user)
     @recipient = recipient.to_s.strip.first(200)
     @note = note.to_s.strip.first(200).presence
-    @expense = Zakat::PaymentExpense.new(user: user, account_id: account_id, currency: Zakat::Calculator.new(user).currency)
+    @account_id = account_id
   end
 
   def self.accounts_for(user, currency = Zakat::Calculator.new(user).currency) = Zakat::PaymentExpense.accounts_for(user, currency)
@@ -30,12 +30,14 @@ class Zakat::Donation
 
   def call
     return failure(:no_recipient) if @recipient.blank?
-    return failure(:no_account) unless @expense.usable?
+    return failure(:no_account) if @account_id.blank?
     return failure(:review_required) unless @reviewed
 
     entry = nil
     amount = nil
-    Account.transaction do
+    # Account validation can fail after credit allocation. Roll back those
+    # writes even when a caller already has an open transaction.
+    Account.transaction(requires_new: true) do
       # The user's lock is the one every Zakat payment write takes (Tracker#pay!, PaymentForm), so
       # a second request waits here and then sees what the first recorded.
       @user.with_lock do
@@ -49,13 +51,16 @@ class Zakat::Donation
         cycle = tracker.pay!(recipient: @recipient, parts: review.parts)
         raise Halt, :nothing_due unless cycle
 
-        entry = @expense.record!(amount: amount, recipient: @recipient, note: @note)
+        expense = Zakat::PaymentExpense.new(user: @user, account_id: @account_id, currency: review.currency)
+        entry = expense.record!(amount: amount, recipient: @recipient, note: @note)
         cycle.update!(snapshot: (cycle.snapshot || {}).merge("recipient" => { "name" => @recipient }, "note" => @note, "entry_id" => entry.id))
       end
     end
 
     entry.sync_account_later
     Result.new(ok: true, error: nil, entry: entry, amount: amount)
+  rescue Zakat::PaymentExpense::AccountUnavailable
+    failure(:no_account)
   rescue Halt => e
     failure(e.message.to_sym)
   rescue ActiveRecord::RecordInvalid
