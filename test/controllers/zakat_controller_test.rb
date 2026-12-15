@@ -338,7 +338,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     end
 
     def pay_in_cash(token = review_token, **extra)
-      post donate_zakat_path, params: { recipient: "Local committee", account_id: Zakat::Donation::CASH, review_token: token }.merge(extra)
+      post donate_zakat_path, params: { recipient: "Local committee", account_id: Zakat::Payments::Donation::CASH, review_token: token }.merge(extra)
     end
 
     def assert_no_payment_actions

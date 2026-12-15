@@ -19,7 +19,7 @@ class ZakatPaymentReviewTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     token = css_select("input[name=review_token]").first["value"]
-    reviewed = Zakat::PaymentReview.reviewed(token, @user)
+    reviewed = Zakat::Payments::Review.reviewed(token, @user)
     assert_equal 250, reviewed.amount
     assert_equal "USD", reviewed.currency
     assert_select "body", /\$250\.00/
@@ -94,7 +94,7 @@ class ZakatPaymentReviewTest < ActionDispatch::IntegrationTest
   end
 
   test "a missing, altered or someone else's token asks for review and records nothing" do
-    other = Zakat::PaymentReview.verifier.generate({ "digest" => "x" }, purpose: Zakat::PaymentReview.purpose(users(:family_member)))
+    other = Zakat::Payments::Review.verifier.generate({ "digest" => "x" }, purpose: Zakat::Payments::Review.purpose(users(:family_member)))
     altered = open_dialog.sub(/.\z/) { |char| char == "A" ? "B" : "A" }
 
     [ nil, "", "nonsense", altered, other ].each do |token|
@@ -109,7 +109,7 @@ class ZakatPaymentReviewTest < ActionDispatch::IntegrationTest
   test "an expired token asks for review" do
     token = open_dialog
 
-    travel Zakat::PaymentReview::TOKEN_LIFETIME + 1.minute do
+    travel Zakat::Payments::Review::TOKEN_LIFETIME + 1.minute do
       assert_no_stale_writes { donate(token) }
       assert_includes response.body, "Review this payment again"
     end

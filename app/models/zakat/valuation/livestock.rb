@@ -1,7 +1,7 @@
 # Animals owed in kind: one herd per kind of animal, judged on all the owner has,
 # however many accounts the animals are entered in. The herd's year is kept by
 # Zakat::HerdTracker.
-class Zakat::Calculator::Livestock < Zakat::Calculator::Part
+class Zakat::Valuation::Livestock < Zakat::Valuation::Part
   # What the herd would owe today. `reached_on` is the day it first had enough
   # animals, nil below the nisab.
   Herd = Data.define(:name, :category, :count, :due, :options, :reached_on, :unknown)

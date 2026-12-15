@@ -1,6 +1,6 @@
 # The debts set against the wealth: which debts count (the user's debt mode and the
 # school's rule), and what the family owns that could pay them instead.
-class Zakat::Calculator::Debts < Zakat::Calculator::Part
+class Zakat::Valuation::Debts < Zakat::Valuation::Part
   # What is taken off the wealth for debts, after the school's rules.
   def amount
     @amount ||= begin
@@ -49,7 +49,7 @@ class Zakat::Calculator::Debts < Zakat::Calculator::Part
       payment ? [ balance, payment.to_d * 12 ].min : balance
     rescue StandardError => e
       Zakat.capture_failure("Loan instalment could not be worked out; the whole balance counts as due",
-                            error: e, source: "Zakat::Calculator::Debts#due_within_year", account: account)
+                            error: e, source: "Zakat::Valuation::Debts#due_within_year", account: account)
       balance
     end
 

@@ -1,6 +1,6 @@
 # Records Zakat given, or plans it: one recipient, in one payment or in monthly
 # instalments. When the first is already paid, the rest are planned.
-class Zakat::PaymentForm
+class Zakat::Payments::Form
   include ActiveModel::Model
   include ActiveModel::Attributes
 
@@ -52,7 +52,7 @@ class Zakat::PaymentForm
         paid = status == "paid" && index.zero?
         day = date.advance(months: index)
         holder.zakat_payments.create!(
-          entry: (entry if paid), expense_digest: (Zakat::PaymentReversal.digest(entry) if paid && entry && !entry.statement_cleared?),
+          entry: (entry if paid), expense_digest: (Zakat::Payments::Reversal.digest(entry) if paid && entry && !entry.statement_cleared?),
           status: paid ? "paid" : "planned", amount: part, currency: currency, paid_on: (day if paid), planned_on: (day unless paid),
           recipient: recipient.presence, recipient_category: recipient_category.presence, payment_method: payment_method, note: note.presence
         )
@@ -61,7 +61,7 @@ class Zakat::PaymentForm
     end
     entry&.sync_account_later unless entry&.statement_cleared?
     true
-  rescue Zakat::PaymentExpense::AccountUnavailable
+  rescue Zakat::Payments::Expense::AccountUnavailable
     errors.add(:base, I18n.t("zakat.donation.account_unavailable"))
     false
   rescue ActiveRecord::RecordInvalid => e
@@ -71,8 +71,8 @@ class Zakat::PaymentForm
 
   private
     def expense_for_first_part
-      expense = Zakat::PaymentExpense.new(user: holder, account_id: account_id, currency: currency)
-      raise Zakat::PaymentExpense::AccountUnavailable unless expense.usable?
+      expense = Zakat::Payments::Expense.new(user: holder, account_id: account_id, currency: currency)
+      raise Zakat::Payments::Expense::AccountUnavailable unless expense.usable?
 
       @matches = expense.imported_matches(amount: parts.first, date: date)
       if import_choice.present? && import_choice != "new"

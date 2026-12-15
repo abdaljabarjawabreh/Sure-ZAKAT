@@ -259,10 +259,10 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
   test "two harvests of the same weight on different dates both owe" do
     farm = @family.accounts.create!(name: "Wheat", balance: 0, currency: @family.currency, owner: @user,
                                     accountable: OtherAsset.new(zakat_category: "crops", zakat_quantity: 1_000, zakat_irrigation: "rain", zakat_harvested_on: Date.current - 200))
-    first = Zakat::PayCrop.call(@user, farm.id)
+    first = Zakat::Payments::Crop.call(@user, farm.id)
 
     farm.accountable.update!(zakat_harvested_on: Date.current)
-    second = Zakat::PayCrop.call(@user, farm.id)
+    second = Zakat::Payments::Crop.call(@user, farm.id)
 
     assert_equal [ Date.current - 200, Date.current ], [ first.harvested_on, second.harvested_on ]
     assert_equal [ 100, 100 ], [ first.kilos, second.kilos ]
@@ -271,7 +271,7 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
   test "paying a crop is kept per harvest" do
     farm = @family.accounts.create!(name: "Wheat", balance: 0, currency: @family.currency, owner: @user,
                                     accountable: OtherAsset.new(zakat_category: "crops", zakat_quantity: 1_000, zakat_irrigation: "rain", zakat_harvested_on: Date.current))
-    payment = Zakat::PayCrop.call(@user, farm.id)
+    payment = Zakat::Payments::Crop.call(@user, farm.id)
 
     assert_equal 100, payment.kilos
     assert_equal farm.id, payment.account_id

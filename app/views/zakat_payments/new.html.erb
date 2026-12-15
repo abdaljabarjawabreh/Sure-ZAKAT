@@ -12,13 +12,13 @@
         <%= render "zakat/recipient_fields", form: form %>
         <div class="grid grid-cols-2 gap-3">
           <%= form.date_field :date, label: t(".date"), required: true %>
-          <%= form.number_field :instalments, label: t(".instalments"), min: 1, max: Zakat::PaymentForm::MAX_INSTALMENTS, step: 1 %>
+          <%= form.number_field :instalments, label: t(".instalments"), min: 1, max: Zakat::Payments::Form::MAX_INSTALMENTS, step: 1 %>
         </div>
         <p class="text-xs text-secondary"><%= t(".instalments_hint") %></p>
         <%= form.select :payment_method, ZakatPayment::METHODS.map { |m| [ t("zakat.payment_methods.#{m}"), m ] }, { label: t(".method") } %>
         <fieldset data-zakat-instalment-target="source" class="space-y-2">
-          <% options = Zakat::PaymentExpense.accounts_for(Current.user, @form.currency).order(:name).map { |a| [ a.name, a.id ] } %>
-          <% options << [ t("zakat.donation.cash"), Zakat::PaymentExpense::CASH ] unless Zakat::PaymentExpense.cash_accounts_for(Current.user, @form.currency).exists? %>
+          <% options = Zakat::Payments::Expense.accounts_for(Current.user, @form.currency).order(:name).map { |a| [ a.name, a.id ] } %>
+          <% options << [ t("zakat.donation.cash"), Zakat::Payments::Expense::CASH ] unless Zakat::Payments::Expense.cash_accounts_for(Current.user, @form.currency).exists? %>
           <%= form.select :account_id, options, { label: t("zakat.donation.account"), include_blank: t("zakat.donation.choose_account") }, required: true %>
           <p class="text-sm text-primary" aria-live="polite">
             <%= t("zakat.safety.first") %> <output data-zakat-instalment-target="first"></output> <%= @form.currency %>

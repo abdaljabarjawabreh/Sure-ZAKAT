@@ -1,6 +1,6 @@
 # Cash the owner holds: bank-type accounts and the cash in investment accounts, less
 # the interest earned in the last year unless the user chose to count it.
-class Zakat::Calculator::Cash < Zakat::Calculator::Part
+class Zakat::Valuation::Cash < Zakat::Valuation::Part
   InterestEntry = Data.define(:date, :name, :amount)
 
   def initialize(calculator, change: 0)

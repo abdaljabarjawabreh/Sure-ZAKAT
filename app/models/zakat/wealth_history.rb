@@ -9,10 +9,6 @@
 # received, and the trade-goods part, which the Maliki and Shafi'i schools
 # judge at the year end only.
 class Zakat::WealthHistory
-  # How far before the first day to look for a rate: markets close at
-  # weekends and on holidays, so the first day may have none of its own.
-  PAST_RATE_LOOKBACK = 14.days
-
   # Changes when any daily record before `before`, or an exchange rate the past
   # days are converted with, is added, edited or removed. A hash of every row
   # in order: sums alone stay the same when one day goes up as another goes down.
@@ -96,14 +92,8 @@ class Zakat::WealthHistory
       totals
     end
 
-    # [date, rate] pairs stored for converting `from` into the user's currency.
-    # Only stored rates: rebuilding the past never calls the rate provider.
     def past_rates(from)
-      return [] if from == @calculator.currency
-
-      (@past_rates ||= {})[from] ||= ExchangeRate
-        .where(from_currency: from, to_currency: @calculator.currency, date: (@from - PAST_RATE_LOOKBACK)..@to)
-        .where("rate > 0").order(:date).pluck(:date, :rate)
-        .map { |date, rate| [ date, rate.to_d ] }
+      @rates ||= Zakat::Valuation::ExchangeRates.new(@calculator.currency)
+      @rates.past_rates(from, from: @from, to: @to)
     end
 end

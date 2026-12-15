@@ -8,7 +8,7 @@ class ZakatFitrPaymentsController < ApplicationController
     fitr = Zakat::Fitr.new(Current.user)
     count = fitr.pay!(key) do |chosen|
       unless chosen.any? && fitr.reviewed?(params[:review_token], key, chosen)
-        raise Zakat::PaymentReview::Changed
+        raise Zakat::Payments::Review::Changed
       end
 
       value = fitr.value_each && fitr.value_each * chosen.size

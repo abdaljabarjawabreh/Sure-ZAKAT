@@ -1,6 +1,6 @@
 require "test_helper"
 
-class Zakat::DonationTest < ActiveSupport::TestCase
+class Zakat::Payments::DonationTest < ActiveSupport::TestCase
   setup do
     @user = users(:family_admin)
     @family = @user.family
@@ -23,7 +23,7 @@ class Zakat::DonationTest < ActiveSupport::TestCase
   test "a source that changed currency after the request started cannot consume credit" do
     credit = @user.zakat_payments.create!(status: "paid", amount: 100, currency: @family.currency, paid_on: Date.current)
     source = @family.accounts.create!(name: "Wallet", balance: 0, currency: @family.currency, accountable: Depository.new, owner: @user)
-    request = Zakat::Donation.new(user: @user, recipient: @recipient, account_id: source.id, review_token: review_token)
+    request = Zakat::Payments::Donation.new(user: @user, recipient: @recipient, account_id: source.id, review_token: review_token)
     source.update_column(:currency, "EUR")
 
     assert_no_difference [ "Entry.count", "Account.count", "ZakatPayment.count" ] do
@@ -38,7 +38,7 @@ class Zakat::DonationTest < ActiveSupport::TestCase
   test "a shared account requires full control when the expense is written" do
     source = @family.accounts.create!(name: "Shared", balance: 0, currency: @family.currency, accountable: Depository.new, owner: users(:family_member))
     share = source.account_shares.create!(user: @user, permission: "full_control")
-    request = Zakat::Donation.new(user: @user, recipient: @recipient, account_id: source.id, review_token: review_token)
+    request = Zakat::Payments::Donation.new(user: @user, recipient: @recipient, account_id: source.id, review_token: review_token)
     share.update!(permission: "read_write")
 
     assert_no_difference [ "Entry.count", "Account.count", "ZakatPayment.count" ] do
@@ -121,7 +121,7 @@ class Zakat::DonationTest < ActiveSupport::TestCase
 
   test "a missing, altered or foreign token is refused" do
     other = users(:family_member)
-    foreign = Zakat::PaymentReview.verifier.generate({ "digest" => "x", "amount" => "250.0", "early" => "0.0", "currency" => "USD" }, purpose: Zakat::PaymentReview.purpose(other))
+    foreign = Zakat::Payments::Review.verifier.generate({ "digest" => "x", "amount" => "250.0", "early" => "0.0", "currency" => "USD" }, purpose: Zakat::Payments::Review.purpose(other))
     altered = review_token.sub(/.\z/) { |char| char == "A" ? "B" : "A" }
 
     assert_no_difference [ "Entry.count", "ZakatPayment.count" ] do
@@ -134,7 +134,7 @@ class Zakat::DonationTest < ActiveSupport::TestCase
   test "an expired token is refused" do
     token = review_token
 
-    travel Zakat::PaymentReview::TOKEN_LIFETIME + 1.minute do
+    travel Zakat::Payments::Review::TOKEN_LIFETIME + 1.minute do
       assert_no_difference "Entry.count" do
         assert_equal :review_required, donate(token: token).error
       end
@@ -154,7 +154,7 @@ class Zakat::DonationTest < ActiveSupport::TestCase
   end
 
   test "an early year becoming due is not recorded even when the total is the same" do
-    @cycle.update!(status: "active", matured_on: nil, matured_net: nil, lot_net: 10_000, ends_on: Date.current + 10)
+    @cycle.update_columns(status: "active", matured_on: nil, matured_net: nil, lot_net: 10_000, ends_on: Date.current + 10)
     @user.zakat_tracking.update_evaluated_on(Date.current)
     early = review_token
     @cycle.update!(status: "due", matured_on: Date.current, matured_net: 10_000, ends_on: Date.current)
@@ -177,7 +177,7 @@ class Zakat::DonationTest < ActiveSupport::TestCase
     @cycle.update!(matured_net: 12_000)
 
     assert_no_difference [ "Account.count", "Entry.count" ] do
-      assert_equal :stale_review, donate(token: token, account_id: Zakat::Donation::CASH).error
+      assert_equal :stale_review, donate(token: token, account_id: Zakat::Payments::Donation::CASH).error
     end
   end
 
@@ -197,7 +197,7 @@ class Zakat::DonationTest < ActiveSupport::TestCase
     @family.accounts.create!(name: "Bank", balance: 10_000, currency: @family.currency, accountable: Depository.new, owner: @user)
 
     assert_difference -> { @family.accounts.where(accountable_type: "Depository").count }, 1 do
-      result = donate(account_id: Zakat::Donation::CASH)
+      result = donate(account_id: Zakat::Payments::Donation::CASH)
 
       assert result.ok?, result.error.to_s
       assert_equal "cash", result.entry.account.subtype
@@ -215,7 +215,7 @@ class Zakat::DonationTest < ActiveSupport::TestCase
                                              accountable_type: "Depository", subtype: "cash", accountable_attributes: {} }, skip_initial_sync: true)
 
     assert_no_difference "Account.count" do
-      assert_equal cash_account.id, donate(account_id: Zakat::Donation::CASH).entry.account_id
+      assert_equal cash_account.id, donate(account_id: Zakat::Payments::Donation::CASH).entry.account_id
     end
   end
 
@@ -224,7 +224,7 @@ class Zakat::DonationTest < ActiveSupport::TestCase
     @cycle.update!(status: "paid", paid_on: Date.current, paid_amount: 250, paid_net: 10_000, currency: @family.currency)
 
     assert_no_difference [ "Account.count", "Entry.count" ] do
-      assert_equal :nothing_due, donate(token: token, account_id: Zakat::Donation::CASH).error
+      assert_equal :nothing_due, donate(token: token, account_id: Zakat::Payments::Donation::CASH).error
     end
   end
 
@@ -238,11 +238,11 @@ class Zakat::DonationTest < ActiveSupport::TestCase
     def review_token
       tracker = Zakat::Tracker.new(@user)
       tracker.refresh!
-      Zakat::PaymentReview.new(@user, tracker).token
+      Zakat::Payments::Review.new(@user, tracker).token
     end
 
     def donate(recipient: @recipient, account_id: @account.id, note: nil, token: :fresh)
       token = review_token if token == :fresh
-      Zakat::Donation.new(user: @user, recipient: recipient, account_id: account_id, note: note, review_token: token).call
+      Zakat::Payments::Donation.new(user: @user, recipient: recipient, account_id: account_id, note: note, review_token: token).call
     end
 end

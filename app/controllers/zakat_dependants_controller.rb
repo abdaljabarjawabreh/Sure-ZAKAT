@@ -42,16 +42,16 @@ class ZakatDependantsController < ApplicationController
       @dependant.with_lock do
         tracker = Zakat::Tracker.new(@dependant)
         tracker.refresh!
-        review = Zakat::PaymentReview.new(@dependant, tracker)
-        reviewed = Zakat::PaymentReview.reviewed(params[:review_token], @dependant)
+        review = Zakat::Payments::Review.new(@dependant, tracker)
+        reviewed = Zakat::Payments::Review.reviewed(params[:review_token], @dependant)
         if @dependant.archived? || @dependant.exempt? || !review.payable? || !review.matches?(reviewed)
-          raise Zakat::PaymentReview::Changed
+          raise Zakat::Payments::Review::Changed
         end
         if (error = expense_error(review.remaining, review.currency))
           return redirect_to zakat_path(tab: "family"), alert: t("zakat.donate.#{error}")
         end
 
-        raise Zakat::PaymentReview::Changed unless tracker.pay!(recipient: paid_to, parts: review.parts)
+        raise Zakat::Payments::Review::Changed unless tracker.pay!(recipient: paid_to, parts: review.parts)
 
         entry = add_expense!(review.remaining, review.currency)
       end

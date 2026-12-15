@@ -35,14 +35,14 @@ class ZakatPaymentsController < ApplicationController
       @tracker = Zakat::Tracker.new(Current.user)
       @tracker.refresh!
 
-      error = Zakat::PaymentForm.advance_error(@tracker, @tracker.calculator.convert(@payment.amount, @payment.currency))
+      error = Zakat::Payments::Form.advance_error(@tracker, @tracker.calculator.convert(@payment.amount, @payment.currency))
       next if error
 
       @payment.update!(status: "paid", paid_on: Date.current)
       if @payment.payment_method == "money"
         entry = add_expense!(@payment.amount, @payment.currency)
         @payment.update!(recipient: paid_to, note: params.fetch(:note, @payment.note).to_s.strip.first(200).presence,
-                         entry: entry, expense_digest: Zakat::PaymentReversal.digest(entry))
+                         entry: entry, expense_digest: Zakat::Payments::Reversal.digest(entry))
       end
       @tracker.refresh!
     end
@@ -71,7 +71,7 @@ class ZakatPaymentsController < ApplicationController
     end
 
     def build_form(attributes)
-      Zakat::PaymentForm.new(attributes).tap do |form|
+      Zakat::Payments::Form.new(attributes).tap do |form|
         form.holder = Current.user
         form.tracker = @tracker
       end

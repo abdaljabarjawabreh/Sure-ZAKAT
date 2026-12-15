@@ -8,7 +8,12 @@
 # `paid_net` is left out of later calculations until `ends_on`. For the
 # schools that give each receipt its own year, a cycle is one receipt and
 # `lot_net` is the money it covers.
+#
+# Statuses change only through Zakat::Hawl::Transitions (mature!, break!,
+# lapse!, settle!), which refuses any other change.
 class ZakatCycle < ApplicationRecord
+  include Zakat::Hawl::Transitions
+
   STATUSES = %w[active due paid lapsed broken].freeze
   OPEN_STATUSES = %w[active due].freeze
 

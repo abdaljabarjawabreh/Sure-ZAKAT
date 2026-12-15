@@ -1,7 +1,7 @@
 # Only an unchanged expense created by this flow may be corrected here.
 # A missing fingerprint means an older payment or a linked bank transaction.
-class Zakat::PaymentReversal
-  Changed = Zakat::PaymentReview::Changed
+class Zakat::Payments::Reversal
+  Changed = Zakat::Payments::Review::Changed
   attr_reader :payment
 
   def self.digest(entry)
@@ -22,7 +22,7 @@ class Zakat::PaymentReversal
     return false unless entry.currency == payment.currency && entry.entryable_type == "Transaction"
     return false if entry.statement_cleared? || !entry.unreconciled? || entry.excluded? || entry.import_locked?
     return false if entry.parent_entry_id || entry.child_entries.exists? || entry.entryable.transfer_id || entry.entryable.tags.exists?
-    return false unless Zakat::PaymentExpense.accounts_for(payment.user, payment.currency).exists?(id: entry.account_id)
+    return false unless Zakat::Payments::Expense.accounts_for(payment.user, payment.currency).exists?(id: entry.account_id)
     return false unless payment.expense_digest == self.class.digest(entry)
 
     entry.amount == (fitr? ? group.sum(:paid_value) : share)
@@ -42,7 +42,7 @@ class Zakat::PaymentReversal
       case choice
       when "correct"
         raise Changed unless entry
-        source = Zakat::PaymentExpense.new(user: payment.user, account_id: entry.account_id, currency: payment.currency)
+        source = Zakat::Payments::Expense.new(user: payment.user, account_id: entry.account_id, currency: payment.currency)
         source.lock_source!
         entry.entryable.lock!
         entry.lock!

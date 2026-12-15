@@ -173,6 +173,15 @@ Businesses, a minor's or ward's money, joint ownership shares, collecting a Hana
 | The dashboard shows the years as last evaluated | Show the date, or refresh |
 | Rules not reviewed by a scholar | Scholar review of the rules and the assumptions above |
 
+## How the code is organised
+
+`Zakat::Calculator` and `Zakat::Tracker` are the entry points; callers ask them.
+
+- `Zakat::Valuation::*` values one kind of wealth each: cash, investments, property, gold and silver, crypto, money owed, debts, livestock, crops, and exchange rates (past days use the stored rate of that day).
+- `Zakat::Assessment::Wealth` adds the wealth up and leaves out what was already paid on; `Zakat::Assessment::Nisab` sets the threshold.
+- `Zakat::Hawl::SingleCycle` (Hanafi) and `Zakat::Hawl::SeparateReceipts` (Maliki, Shafi'i, Hanbali) keep the years; `Zakat::Hawl::Replay` walks the days with them; `Zakat::Hawl::Transitions` allows only the status changes a year can make.
+- `Zakat::Payments::*` reviews, records and undoes payments and their expenses.
+
 ## Running the tests
 
 On a fresh clone the test database and the stylesheet must exist first (page tests fail without it):

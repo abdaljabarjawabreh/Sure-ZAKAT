@@ -55,6 +55,10 @@ class Zakat::TrackerTest < ActiveSupport::TestCase
     @user.zakat_settings.update_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
   end
 
+  def replay(madhhab)
+    Zakat::Hawl::Replay.new(Zakat::Tracker.new(@user, calculator: FakeCalculator.new(madhhab)))
+  end
+
   def year(start_offset, status)
     @user.zakat_cycles.create!(started_on: @today + start_offset, ends_on: @today + start_offset + 10, calendar: "hijri", status: status)
   end
@@ -196,8 +200,8 @@ class Zakat::TrackerTest < ActiveSupport::TestCase
     nearer = year(-27, "due")
     paid = ZakatCycle.new(user: @user, started_on: @today - 30, ends_on: @today - 20, paid_on: @today - 5, calendar: "hijri", status: "paid")
 
-    assert_difference -> { DebugLogEntry.where(source: "Zakat::Tracker#close_paid").count }, 1 do
-      left = Zakat::Tracker.new(@user, calculator: FakeCalculator.new("hanafi")).send(:close_paid, [ older, nearer ], [ paid ])
+    assert_difference -> { DebugLogEntry.where(source: "Zakat::Hawl::Replay#close_paid").count }, 1 do
+      left = replay("hanafi").send(:close_paid, [ older, nearer ], [ paid ])
       assert_equal [ older ], left
     end
     assert_not ZakatCycle.exists?(nearer.id)
@@ -208,7 +212,7 @@ class Zakat::TrackerTest < ActiveSupport::TestCase
     running = year(-35, "active")
     paid = ZakatCycle.new(user: @user, started_on: @today - 30, ends_on: @today + 5, paid_on: @today - 2, calendar: "hijri", status: "paid")
 
-    left = Zakat::Tracker.new(@user, calculator: FakeCalculator.new("hanafi")).send(:close_paid, [ due, running ], [ paid ])
+    left = replay("hanafi").send(:close_paid, [ due, running ], [ paid ])
 
     assert_equal [ due ], left
   end
@@ -219,8 +223,18 @@ class Zakat::TrackerTest < ActiveSupport::TestCase
     paid = ZakatCycle.new(user: @user, started_on: @today - 30, ends_on: @today - 20, paid_on: @today - 5, calendar: "hijri", status: "paid")
 
     assert_no_difference -> { DebugLogEntry.count } do
-      assert_equal [ other ], Zakat::Tracker.new(@user, calculator: FakeCalculator.new("hanafi")).send(:close_paid, [ other, same ], [ paid ])
+      assert_equal [ other ], replay("hanafi").send(:close_paid, [ other, same ], [ paid ])
     end
+  end
+
+  test "a running year is expected at the rate of the calendar it began on" do
+    calculator = FakeCalculator.new("hanafi")
+    calculator.instance_variable_set(:@money_rate, Zakat::MONEY_RATES.fetch("gregorian"))
+    hijri_year = @user.zakat_cycles.create!(started_on: @today - 5, ends_on: @today + 5, calendar: "hijri", status: "active")
+
+    expected = Zakat::Tracker.new(@user, calculator: calculator).expected_on(hijri_year)
+
+    assert_equal (4000 * Zakat::MONEY_RATES.fetch("hijri")).floor(2), expected
   end
 
   test "editing a past day works the unpaid years out again" do
@@ -261,7 +275,7 @@ class Zakat::TrackerTest < ActiveSupport::TestCase
     row.update!(balance: 6000, cash_balance: 6000)
     wealth = (-12..0).to_h { |o| [ @today + o, (o == -8 ? 6000 : 5000).to_d ] }
     Zakat::WealthHistory.stubs(:new).returns(FakeHistory.new(wealth, 0.to_d))
-    Zakat::Tracker.any_instance.expects(:drop_unused_cycles).once.returns(nil)
+    Zakat::Hawl::Replay.any_instance.expects(:drop_unused_cycles).once.returns(nil)
     tracker.refresh!
 
     assert_equal before, @user.zakat_cycles.order(:started_on).pluck(:id, :started_on, :status), "worked out again, in place"

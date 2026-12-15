@@ -1,6 +1,6 @@
 require "test_helper"
 
-class Zakat::PaymentReviewTest < ActiveSupport::TestCase
+class Zakat::Payments::ReviewTest < ActiveSupport::TestCase
   Tracker = Struct.new(:calculator, :payment_parts, :credit)
   Calculator = Struct.new(:currency)
 
@@ -42,17 +42,17 @@ class Zakat::PaymentReviewTest < ActiveSupport::TestCase
 
   test "the token round-trips for its user only" do
     review = review([ [ @older, 1.to_d, 250.to_d ] ])
-    reviewed = Zakat::PaymentReview.reviewed(review.token, @user)
+    reviewed = Zakat::Payments::Review.reviewed(review.token, @user)
 
     assert review.matches?(reviewed)
     assert_equal 250, reviewed.amount
     assert_equal "USD", reviewed.currency
-    assert_nil Zakat::PaymentReview.reviewed(review.token, users(:family_member))
-    assert_nil Zakat::PaymentReview.reviewed(nil, @user)
+    assert_nil Zakat::Payments::Review.reviewed(review.token, users(:family_member))
+    assert_nil Zakat::Payments::Review.reviewed(nil, @user)
   end
 
   test "the change is named by what differs" do
-    reviewed = Zakat::PaymentReview.reviewed(review([ [ @older, 1.to_d, 250.to_d ] ]).token, @user)
+    reviewed = Zakat::Payments::Review.reviewed(review([ [ @older, 1.to_d, 250.to_d ] ]).token, @user)
 
     assert_equal :amount, review([ [ @older, 1.to_d, 300.to_d ] ]).change_from(reviewed)
     assert_equal :currency, review([ [ @older, 1.to_d, 250.to_d ] ], currency: "EUR").change_from(reviewed)
@@ -61,6 +61,6 @@ class Zakat::PaymentReviewTest < ActiveSupport::TestCase
 
   private
     def review(parts, credit: 0, currency: "USD")
-      Zakat::PaymentReview.new(@user, Tracker.new(Calculator.new(currency), parts, credit.to_d))
+      Zakat::Payments::Review.new(@user, Tracker.new(Calculator.new(currency), parts, credit.to_d))
     end
 end

@@ -903,7 +903,7 @@ class Account::ProviderImportAdapter
       .min_by { |entry| [ (entry.date - date).abs, entry.created_at ] }
   end
 
-  # Finds the expense recorded for a Zakat payment (Zakat::Donation) that the bank has now
+  # Finds the expense recorded for a Zakat payment (Zakat::Payments::Donation) that the bank has now
   # booked. Like a scheduled bill, the user recorded it before the bank did, and the booking
   # often falls a day or more away from the day they paid, so it allows the same few days
   # either side. Only those entries qualify, and the exact amount and currency are required.

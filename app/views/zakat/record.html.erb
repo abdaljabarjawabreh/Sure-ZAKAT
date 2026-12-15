@@ -27,7 +27,7 @@
         <div>
           <%= label_tag :account_id, t("zakat.donation.account"), class: "text-sm font-medium text-primary block mb-1" %>
           <% options = @accounts.map { |a| [ "#{a.name} (#{format_money(a.balance_money)})", a.id ] } %>
-          <% options << [ t("zakat.donation.cash"), Zakat::PaymentExpense::CASH ] if @cash_option %>
+          <% options << [ t("zakat.donation.cash"), Zakat::Payments::Expense::CASH ] if @cash_option %>
           <%= select_tag :account_id, options_for_select(options), prompt: t("zakat.donation.choose_account"), class: "form-field__input w-full", required: true %>
           <% if @cash_option %>
             <p class="text-xs text-secondary mt-1"><%= t("zakat.donation.cash_hint") %></p>

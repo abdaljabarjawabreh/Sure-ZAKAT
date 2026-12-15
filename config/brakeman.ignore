@@ -237,7 +237,7 @@
       "cwe_id": [
         915
       ],
-      "note": "account_id is only used through Zakat::PaymentExpense, which accepts an account the user can write to (accessible_accounts.writable_by) and locks it within the family's accounts."
+      "note": "account_id is only used through Zakat::Payments::Expense, which accepts an account the user can write to (accessible_accounts.writable_by) and locks it within the family's accounts."
     }
   ],
   "brakeman_version": "7.1.0"

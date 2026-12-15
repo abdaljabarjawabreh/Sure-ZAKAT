@@ -9,7 +9,7 @@
 # The dialog carries a signed token holding the digest. On submit the server builds the review
 # again under lock and records the payment only if the digest still matches; the browser never
 # supplies an amount.
-class Zakat::PaymentReview
+class Zakat::Payments::Review
   Changed = Class.new(StandardError)
   PURPOSE = "zakat/payment_review".freeze
   TOKEN_LIFETIME = 1.hour

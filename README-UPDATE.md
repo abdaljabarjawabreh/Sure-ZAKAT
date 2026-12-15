@@ -1,5 +1,31 @@
 # What I changed after the hackathon
 
+This fork adds a Zakat feature to Sure ([how it works](docs/zakat.md)). After the hackathon I
+made it easier to find, made the money it records exact, and reorganised the code so each
+class has one job. Each section below explains the problem, what I did and why.
+
+## Summary
+
+| # | Change | In short |
+|---|---|---|
+| 1 | Web search respects "No AI" | Zakat questions go to Google only when the user has AI on |
+| 2 | Zakat on the dashboard | Its own box, which can be moved, hidden or collapsed |
+| 3 | Tour on the first visit | The page tour opens by itself once |
+| 4 | Paying is one step | Paying adds an expense, offers cash, and avoids a double entry |
+| 5 | Payment button rules | The button only shows when there is something to pay |
+| 6 | Same amount everywhere | The dashboard and the Zakat page agree |
+| 7 | Reviewed amount is recorded | The amount you confirm is checked again before saving |
+| 8 | Payment breakdown | Shows how the total to pay is made up |
+| 9 | Instalments and undo | Instalments add their expenses; undo can correct them too |
+| 10 | Settings table | Zakat settings moved off `User` into `zakat_profiles` |
+| 11 | Calculator in parts | Cash, debts, livestock and crops in their own classes |
+| 12 | Background refresh | Syncs and a daily job work the years out; the page only reads |
+| 13 | Smaller fixes | No database lookups in templates, palette colour, translations, error logging |
+| 14 | Exact history | Edits, past exchange rates and moved years are all handled |
+| 15 | One job per class | Valuation, assessment, Hawl and payment folders; enforced year statuses; calendar fix |
+
+Before running this version, see [Before running this version](#before-running-this-version).
+
 ## 1. Zakat web search now listens to "No AI"
 
 ### The problem
@@ -222,13 +248,13 @@ crypto, livestock and crops, and its `pay_crop!` method also wrote to the databa
 
 ### What I did
 
-Cash (with interest), debts, livestock and crops each got their own class under
-`Zakat::Calculator::` (`Cash`, `Debts`, `Livestock`, `Crops`). `Calculator` still adds
+Cash (with interest), debts, livestock and crops each got their own class (now under
+`Zakat::Valuation::`, see section 15). `Calculator` still adds
 everything up, and its public methods are unchanged, so nothing that uses it had to
 change. It is now about 600 lines. `line_items` was the most complex method in the code;
 it now looks up one small method per line.
 
-Recording a crop as paid is now a command of its own, `Zakat::PayCrop`, so working out
+Recording a crop as paid is now a command of its own, `Zakat::Payments::Crop`, so working out
 the figures and saving a payment are separate.
 
 ## 12. The page reads the figures, and a sync works them out
@@ -297,6 +323,49 @@ fails without the fix.
 
 The first time this version works your Zakat out, the new fingerprint won't match the old
 one, so your unpaid years are worked out once more. Recorded payments aren't changed.
+
+## 15. Smaller classes, one job each
+
+### The problem
+
+A review measured `Zakat::Calculator` at 791 lines and `Zakat::Tracker` at 513, each with
+many reasons to change. The calculator handled prices, currency, the nisab, every kind of
+wealth, exemptions and warnings. The tracker held both ways of keeping a year (one year for
+all the wealth, or one per receipt) plus the replay of past days. Any status change on a
+year was allowed, so a paid year could be set back to running by mistake. And the expected
+amount on the dashboard could differ from the payment: after switching from the Hijri to the
+Gregorian calendar, a year that began on the Hijri calendar showed $257.70 expected but
+$250.00 to pay.
+
+### What I did
+
+I split the code into four folders, keeping `Calculator` and `Tracker` as the entry points
+so nothing that calls them changed:
+
+| Folder | Classes | Job |
+|---|---|---|
+| `valuation/` | `Cash`, `Investments`, `Property`, `PreciousMetals`, `Crypto`, `Receivables`, `Debts`, `Livestock`, `Crops`, `ExchangeRates` | What each kind of wealth is worth |
+| `assessment/` | `Wealth`, `Nisab` | Add the wealth up, and set the threshold |
+| `hawl/` | `Strategy`, `SingleCycle`, `SeparateReceipts`, `Replay`, `Transitions` | Keep the years |
+| `payments/` | `Review`, `Donation`, `Expense`, `Form`, `Reversal`, `Crop` | Record and undo payments |
+
+- The calculator is 218 lines (from 791) and the tracker 328 (from 513). No new class is
+  over 125 lines.
+- How a school keeps its years is a strategy: `SingleCycle` (Hanafi) or `SeparateReceipts`
+  (Maliki, Shafi'i, Hanbali). The tracker asks it what a year is paid on and what it is
+  expected to come to, instead of checking the school in several places.
+- A year changes status only through `mature!`, `break!`, `lapse!` and `settle!`. A running
+  year can fall due, break, lapse or be paid; a due year can be paid; a paid year never
+  changes. Rebuilding the past may restart an unpaid year, and nothing else may.
+- The expected amount now uses the rate of the calendar the year began on, the same as the
+  payment, so the two agree.
+
+### Why this way
+
+Each step moved code without changing what it does, and the 648 Zakat tests checked every
+step. The new tests cover the status rules and the calendar fix. A table recording which
+payment settled which year was also suggested; it changes how payments are stored, so I
+left it for later.
 
 ## Before running this version
 

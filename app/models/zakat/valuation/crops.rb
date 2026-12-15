@@ -1,6 +1,6 @@
 # Crops owed in kind: each harvest owes once, however long it is kept, at the
 # rate its irrigation sets. A harvest is its account and its harvest date.
-class Zakat::Calculator::Crops < Zakat::Calculator::Part
+class Zakat::Valuation::Crops < Zakat::Valuation::Part
   # `payment` is the ZakatKindPayment that already covers it, if any.
   Harvest = Data.define(:account, :kg, :harvested_on, :irrigation, :due_kg, :payment, :debt_needs_scholar) do
     def paid? = !payment.nil?

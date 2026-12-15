@@ -121,7 +121,7 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_equal "planned", payment.reload.status, "nothing is recorded without saying where it was paid from"
 
     assert_difference "Entry.where(entryable_type: 'Transaction').count", 1 do
-      post pay_zakat_payment_path(payment), params: { recipient: "Community fund", note: "First share", account_id: Zakat::PaymentExpense::CASH }
+      post pay_zakat_payment_path(payment), params: { recipient: "Community fund", note: "First share", account_id: Zakat::Payments::Expense::CASH }
     end
     assert payment.reload.paid?
     assert_equal "Community fund", payment.recipient
@@ -363,7 +363,7 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_empty person.zakat_cycles.paid, "nothing is recorded without saying where it was paid from"
 
     assert_difference "Entry.where(entryable_type: 'Transaction').count", 1 do
-      post pay_zakat_dependant_path(person), params: { recipient: "Charity", review_token: review, account_id: Zakat::PaymentExpense::CASH }
+      post pay_zakat_dependant_path(person), params: { recipient: "Charity", review_token: review, account_id: Zakat::Payments::Expense::CASH }
     end
     assert_equal 250, person.zakat_cycles.paid.sole.paid_amount
     assert_empty @user.zakat_cycles.paid

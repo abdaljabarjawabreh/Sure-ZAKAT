@@ -1,6 +1,6 @@
 # Records the crop owed on one harvest as paid. A crop is paid in kind, so no
 # expense is added; the record covers the harvest from now on.
-class Zakat::PayCrop
+class Zakat::Payments::Crop
   def self.call(user, account_id) = new(user).call(account_id)
 
   def initialize(user)

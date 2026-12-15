@@ -5,12 +5,12 @@ module ZakatEnabled
   included do
     before_action :require_zakat_enabled!
 
-    rescue_from Zakat::PaymentReview::Changed do
+    rescue_from Zakat::Payments::Review::Changed do
       tab = is_a?(ZakatPaymentsController) ? "payments" : "family"
       redirect_to zakat_path(tab: tab), alert: t("zakat.safety.changed")
     end
 
-    rescue_from Zakat::PaymentExpense::AccountUnavailable do
+    rescue_from Zakat::Payments::Expense::AccountUnavailable do
       redirect_to zakat_path, alert: t("zakat.donation.account_unavailable")
     end
   end
@@ -24,13 +24,13 @@ module ZakatEnabled
 
   private
     def show_reversal(payment, url)
-      @undo = Zakat::PaymentReversal.new(payment)
+      @undo = Zakat::Payments::Reversal.new(payment)
       @url = url
       render "zakat/reversal"
     end
 
     def reverse_payment(payment)
-      Zakat::PaymentReversal.new(payment).call(choice: params[:choice], token: params[:undo_token])
+      Zakat::Payments::Reversal.new(payment).call(choice: params[:choice], token: params[:undo_token])
     end
 
     def require_zakat_enabled!
@@ -43,7 +43,7 @@ module ZakatEnabled
       return unless amount.to_d.positive?
       return :no_recipient if params[:recipient].to_s.strip.blank?
 
-      :no_account unless Zakat::PaymentExpense.new(user: Current.user, account_id: params[:account_id], currency: currency).usable?
+      :no_account unless Zakat::Payments::Expense.new(user: Current.user, account_id: params[:account_id], currency: currency).usable?
     end
 
     def paid_to = params[:recipient].to_s.strip.first(200)
@@ -52,7 +52,7 @@ module ZakatEnabled
     def add_expense!(amount, currency)
       return unless amount.to_d.positive?
 
-      Zakat::PaymentExpense.new(user: Current.user, account_id: params[:account_id], currency: currency)
+      Zakat::Payments::Expense.new(user: Current.user, account_id: params[:account_id], currency: currency)
         .record!(amount: amount, recipient: paid_to, note: params[:note].to_s.strip.first(200).presence)
     end
 end

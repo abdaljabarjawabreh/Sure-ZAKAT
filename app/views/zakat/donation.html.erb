@@ -33,7 +33,7 @@
       <div>
         <%= label_tag :account_id, t(".account"), class: "text-sm font-medium text-primary block mb-1" %>
         <% options = @accounts.map { |a| [ "#{a.name} (#{format_money(a.balance_money)})", a.id ] } %>
-        <% options << [ t(".cash"), Zakat::Donation::CASH ] if @cash_option %>
+        <% options << [ t(".cash"), Zakat::Payments::Donation::CASH ] if @cash_option %>
         <%= select_tag :account_id, options_for_select(options, @selected_account), prompt: t(".choose_account"), class: "form-field__input w-full", required: true %>
         <% if @account_unavailable %>
           <p class="text-xs text-destructive mt-1"><%= t(".account_unavailable") %></p>

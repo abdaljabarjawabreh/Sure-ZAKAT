@@ -72,7 +72,7 @@ class ZakatController < ApplicationController
 
   # Records the Zakat as paid to the named recipient, from the chosen account or in cash.
   def donate
-    result = Zakat::Donation.new(
+    result = Zakat::Payments::Donation.new(
       user: Current.user, recipient: params[:recipient], account_id: params[:account_id], note: params[:note],
       review_token: params[:review_token]
     ).call
@@ -92,13 +92,13 @@ class ZakatController < ApplicationController
     @target = record_target(params[:kind].to_s, params[:key].to_s)
     return redirect_to zakat_path, alert: t("zakat.pay.nothing_due") unless @target
 
-    @accounts = Zakat::PaymentExpense.accounts_for(Current.user, @target.currency).order(:name) if @target.amount
-    @cash_option = @target.amount && Zakat::PaymentExpense.cash_accounts_for(Current.user, @target.currency).none?
+    @accounts = Zakat::Payments::Expense.accounts_for(Current.user, @target.currency).order(:name) if @target.amount
+    @cash_option = @target.amount && Zakat::Payments::Expense.cash_accounts_for(Current.user, @target.currency).none?
   end
 
   # Records one harvest's crop as paid. A crop is paid in kind, so there is no expense.
   def pay_crop
-    if Zakat::PayCrop.call(Current.user, params[:account_id])
+    if Zakat::Payments::Crop.call(Current.user, params[:account_id])
       redirect_to zakat_path(tab: "logs"), notice: t(".paid")
     else
       redirect_to zakat_path, alert: t(".nothing_due")
@@ -127,7 +127,7 @@ class ZakatController < ApplicationController
         return unless tracker
 
         tracker.refresh!
-        review = Zakat::PaymentReview.new(person, tracker)
+        review = Zakat::Payments::Review.new(person, tracker)
         @review_token = review.token
         @family_review = review
         @early_only = review.due_remaining.zero?
@@ -171,7 +171,7 @@ class ZakatController < ApplicationController
       calculator = Zakat::Calculator.new(Current.user)
       tracker = Zakat::Tracker.new(Current.user, calculator: calculator)
       tracker.refresh!
-      @review = Zakat::PaymentReview.new(Current.user, tracker)
+      @review = Zakat::Payments::Review.new(Current.user, tracker)
       @review_token = @review.token
       @missing_currencies = calculator.unconverted_currencies
       @payable = @review.remaining
@@ -179,12 +179,12 @@ class ZakatController < ApplicationController
       @early_only = @remaining_due.zero?
       @mixed_payment = @remaining_due.positive? && @payable > @remaining_due
       @currency = calculator.currency
-      @accounts = Zakat::Donation.accounts_for(Current.user, @currency).order(:name)
+      @accounts = Zakat::Payments::Donation.accounts_for(Current.user, @currency).order(:name)
       # Paying in cash is offered until there is a Cash account to choose from the list.
-      @cash_option = Zakat::Donation.cash_accounts_for(Current.user, @currency).none?
+      @cash_option = Zakat::Payments::Donation.cash_accounts_for(Current.user, @currency).none?
       @entered = entered
       choice = entered[:account_id].to_s
-      available = @accounts.map { |account| account.id.to_s } + (@cash_option ? [ Zakat::Donation::CASH ] : [])
+      available = @accounts.map { |account| account.id.to_s } + (@cash_option ? [ Zakat::Payments::Donation::CASH ] : [])
       @account_unavailable = choice.present? && !available.include?(choice)
       @selected_account = choice if available.include?(choice)
     end
@@ -192,7 +192,7 @@ class ZakatController < ApplicationController
     # The figures changed since the dialog was opened, or its token is missing or no longer valid:
     # nothing was recorded. Shows the dialog again with the current figures and what was typed.
     def review_payment_again
-      reviewed = Zakat::PaymentReview.reviewed(params[:review_token], Current.user)
+      reviewed = Zakat::Payments::Review.reviewed(params[:review_token], Current.user)
       prepare_payment_dialog(entered: { recipient: params[:recipient].to_s.strip.first(200), note: params[:note].to_s.strip.first(200), account_id: params[:account_id] })
       return redirect_to zakat_path, alert: t("zakat.pay.nothing_due") unless @payable.positive?
 

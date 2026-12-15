@@ -92,7 +92,7 @@ class Zakat::Fitr
       @people = nil
       chosen = selection(key)
       entry = yield(chosen) if block_given?
-      digest = Zakat::PaymentReversal.digest(entry) if entry
+      digest = Zakat::Payments::Reversal.digest(entry) if entry
       chosen.each do |person|
         @user.zakat_fitr_payments.create!(
           entry: entry, expense_digest: digest, person_key: person.key, name: person.name, hijri_year: hijri_year, staple: staple, kilos: kilos_each,

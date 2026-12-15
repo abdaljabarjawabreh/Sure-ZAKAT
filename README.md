@@ -29,24 +29,6 @@ involved: [Discord](https://discord.gg/36ZGBsxYEK) • [Website](https://sure.am
 > This repository is a community fork of the now-abandoned Maybe Finance project. <br />
 > Learn more in their [final release](https://github.com/maybe-finance/maybe/releases/tag/v0.6.0) doc.
 
-## What I changed after the hackathon
-
-This fork adds a Zakat feature to Sure ([how it works](docs/zakat.md)). After the hackathon I
-focused on making it easier to find and safer to use.
-
-1. **Zakat web search respects "No AI".** It could send a user's questions to Google even after
-   they chose No AI. It now only runs when the user has AI turned on, and failures are logged.
-2. **Zakat has its own place on the dashboard.** The amount owed was hidden inside the Balance
-   sheet box. It's now its own box that can be moved, hidden or collapsed like the others.
-3. **The Zakat tour opens by itself once.** New users rarely found the (?) button, so the tour
-   now starts on the first visit, and the button stays for replays.
-4. **Payments match what you reviewed.** Sure shows how much you owe and how much is early.
-   It checks the figures again when you confirm, including for family members and Fitr.
-5. **Instalments and expenses stay together.** You can link a bank transaction or record the
-   amount you paid. Undo lets you correct a mistake while keeping a genuine expense.
-
-[What changed and why](README-UPDATE.md)
-
 ## Backstory
 
 The [Maybe Finance](https://github.com/maybe-finance/maybe) (archived/abandoned repo) team spent most of 2021–2022 building a full-featured personal finance and wealth management app. It even included an “Ask an Advisor” feature that connected users with a real CFP/CFA — all included with your subscription.

@@ -3,7 +3,7 @@
 # is linked to it instead of added twice (see Account::ProviderImportAdapter#find_zakat_payment).
 #
 # It records the payment in Sure. It does not transfer money.
-class Zakat::PaymentExpense
+class Zakat::Payments::Expense
   # Sent as `account_id` to pay in cash. Cash is recorded on the user's Cash account, created the
   # first time it is needed.
   CASH = "cash".freeze
