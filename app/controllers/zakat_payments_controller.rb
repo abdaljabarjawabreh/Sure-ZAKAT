@@ -41,7 +41,8 @@ class ZakatPaymentsController < ApplicationController
       @payment.update!(status: "paid", paid_on: Date.current)
       if @payment.payment_method == "money"
         entry = add_expense!(@payment.amount, @payment.currency)
-        @payment.update!(entry: entry, expense_digest: Zakat::PaymentReversal.digest(entry))
+        @payment.update!(recipient: paid_to, note: params.fetch(:note, @payment.note).to_s.strip.first(200).presence,
+                         entry: entry, expense_digest: Zakat::PaymentReversal.digest(entry))
       end
       @tracker.refresh!
     end

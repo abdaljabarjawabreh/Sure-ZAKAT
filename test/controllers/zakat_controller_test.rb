@@ -38,7 +38,29 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     get zakat_path
     assert_response :success
     assert_empty @user.zakat_cycles
+    assert_select "#zakat_summary", /below the current threshold/
     assert_no_payment_actions
+  end
+
+  test "the overview separates a completed assessment from current wealth and credit" do
+    cash(100)
+    @user.update_zakat_evaluated_on(Date.current)
+    @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri",
+                               status: "due", matured_on: Date.current, matured_net: 10_000)
+    @user.zakat_payments.create!(amount: 100, currency: "USD", status: "paid", paid_on: Date.current)
+
+    get zakat_path
+    assert_select "[data-testid=zakat-due-now]", text: "$150.00"
+    assert_select "#zakat_summary", /\$100.00 paid of \$250.00/
+    assert_select "#zakat_summary a[href=?]", why_zakat_path(item: "money_due")
+
+    get why_zakat_path(item: "money_due")
+    assert_select "[data-testid=zakat-calculation]" do
+      assert_select "details dt", text: "Cash"
+      assert_select "dt span", text: "$10,000.00 × 2.5%"
+      assert_select "dd", text: "-$100.00"
+      assert_select "dd", text: "$150.00"
+    end
   end
 
   test "an eligible running year offers an explicitly early payment" do
@@ -69,6 +91,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     @user.zakat_payments.create!(status: "paid", amount: 250, currency: @family.currency, paid_on: Date.current)
     get zakat_path
     assert_no_payment_actions
+    assert_select "#zakat_summary", /credit covers this estimate/
     get donation_zakat_path
     assert_redirected_to zakat_path
   end

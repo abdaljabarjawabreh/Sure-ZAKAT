@@ -60,11 +60,40 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "BEGIN:VEVENT"
   end
 
+  test "scenario inputs support exact spending and keep the price disabled until a sale" do
+    get zakat_path(tab: "scenario")
+    assert_select "input[name='scenario[spend]'][type=number][step='0.01']"
+    assert_select "input[type=range][data-zakat-scenario-target=slider]"
+    assert_select "button[data-action='zakat-scenario#clear']"
+    assert_select "select[name='scenario[sell]']", count: 0
+
+    account("Car", 5000, Vehicle.new(zakat_purpose: "personal"))
+    get zakat_path(tab: "scenario")
+    assert_select "fieldset[disabled] input[name='scenario[price]']"
+    get scenario_zakat_path, params: { scenario: { spend: "50.25", receive: "20.10" } }
+    assert_select "#zakat_scenario", /9,969.85/
+    assert_equal 10_000, @cash.reload.balance
+  end
+
+  test "logs keep settlements in different currencies separate" do
+    %w[USD EUR].each_with_index do |code, index|
+      day = Date.current - index.years
+      @user.zakat_cycles.create!(started_on: day - 354, ends_on: day, calendar: "hijri", status: "paid",
+        currency: code, paid_on: day, paid_net: 4000, paid_amount: 100, snapshot: { "total_amount" => 100, "rate" => "0.025" })
+    end
+    get zakat_path(tab: "logs")
+    assert_select "[role=tabpanel][data-id=logs]" do
+      assert_select "p.tabular-nums", /100.00.*USD/m
+      assert_select "p.tabular-nums", /100.00.*EUR/m
+      assert_select "[data-controller=multi-series-chart]", count: 0
+    end
+  end
+
   test "works out a what-if without saving it" do
     get zakat_path
     get scenario_zakat_path, params: { scenario: { spend: "2000" } }, headers: { "Turbo-Frame" => "zakat_scenario" }
     assert_response :success
-    assert_match "$200.00", response.body
+    assert_select "[data-testid=scenario-estimate]", text: "$200.00"
     assert_equal 10_000, @cash.reload.balance
 
     get scenario_zakat_path, params: { scenario: "x" }
@@ -84,6 +113,7 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", record_zakat_path(kind: "instalment", key: payment.id), text: "Record payment"
     get record_zakat_path(kind: "instalment", key: payment.id)
     assert_response :success
+    assert_select "input[name=recipient][value=Charity]"
 
     assert_no_difference "Entry.count" do
       post pay_zakat_payment_path(payment), params: { recipient: "Charity" }
@@ -91,9 +121,12 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_equal "planned", payment.reload.status, "nothing is recorded without saying where it was paid from"
 
     assert_difference "Entry.where(entryable_type: 'Transaction').count", 1 do
-      post pay_zakat_payment_path(payment), params: { recipient: "Charity", account_id: Zakat::PaymentExpense::CASH }
+      post pay_zakat_payment_path(payment), params: { recipient: "Community fund", note: "First share", account_id: Zakat::PaymentExpense::CASH }
     end
     assert payment.reload.paid?
+    assert_equal "Community fund", payment.recipient
+    assert_equal "First share", payment.note
+    assert_includes payment.entry.name, payment.recipient
     expense = Entry.order(:created_at).last
     assert_equal 30, expense.amount
     assert_equal true, expense.entryable.extra[Zakat::PAYMENT_MARKER]
@@ -250,6 +283,10 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
   test "gives animals in parts" do
     account("Flock", 0, OtherAsset.new(zakat_category: "sheep", zakat_grazing_status: "grazing", zakat_quantity: 130, zakat_held_since: Date.current - 400))
     get zakat_path
+    assert_select "[data-testid=zakat-herd-sheep]" do
+      assert_select "[data-testid=herd-obligation]", /2 sheep or goats/
+      assert_select "[data-testid=herd-obligation]", { text: /days left/, count: 0 }
+    end
     year = @user.zakat_herd_years.find_by!(status: "due")
 
     get new_zakat_herd_payment_path(year_id: year.id)
@@ -310,9 +347,10 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=checkbox][checked][value='#{@cash.id}']"
 
     get zakat_path(tab: "family")
-    assert_select "a[href=?]", record_zakat_path(kind: "dependant", key: person.id), text: "Record payment"
+    assert_select "a[href=?]", record_zakat_path(kind: "dependant", key: person.id), text: "Record early payment"
     get record_zakat_path(kind: "dependant", key: person.id)
     assert_response :success
+    assert_select "[data-testid=zakat-payment-breakdown] dt", text: "Eligible early payment"
     review = token
     post pay_zakat_dependant_path(person), params: { recipient: "Charity", review_token: review }
     assert_empty person.zakat_cycles.paid, "nothing is recorded without saying where it was paid from"

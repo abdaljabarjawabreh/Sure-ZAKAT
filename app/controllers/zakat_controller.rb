@@ -17,7 +17,7 @@ class ZakatController < ApplicationController
     @insights = Zakat::Insights.new(@calculator)
     @cycles = @tracker.open_cycles
     @cycle = @tracker.open_cycle
-    @due_years = @cycles.select(&:due?).map { |c| [ c, @tracker.amount_due(c) ] }
+    @due_years = @cycles.select(&:due?)
     @expected_amount = @tracker.expected_amount
     set_payment_state(@tracker)
     if @payable.zero? && @cycle && !@calculator.rules.early_payment_allowed?(@cycle.days_left) &&
@@ -65,7 +65,12 @@ class ZakatController < ApplicationController
     return head(:not_found) if flag && !flag?(flag)
 
     @explanation = Zakat::Explanation.new(Current.user, params[:item].to_s, account_id: params[:account_id])
-    head :not_found unless @explanation.known?
+    return head(:not_found) unless @explanation.known?
+
+    if @explanation.key == :money_due
+      @tracker = Zakat::Tracker.new(Current.user, calculator: @explanation.calculator)
+      @tracker.refresh!
+    end
   end
 
   # The what-if figures, replaced as the form changes.
@@ -148,6 +153,9 @@ class ZakatController < ApplicationController
         tracker.refresh!
         review = Zakat::PaymentReview.new(person, tracker)
         @review_token = review.token
+        @family_review = review
+        @early_only = review.due_remaining.zero?
+        @missing_currencies = tracker.calculator.unconverted_currencies
         amount = review.remaining
         RecordTarget.new(t("zakat.record.title"), person.name, pay_zakat_dependant_path(person), amount, tracker.calculator.currency, nil) if amount.positive?
       when "instalment"
@@ -156,6 +164,7 @@ class ZakatController < ApplicationController
         payment = user.zakat_payments.find_by(id: key, status: "planned")
         return unless payment
 
+        @planned_payment = payment
         goods = payment.payment_method == "goods"
         name = payment.recipient.presence || t("zakat.payment_row.no_recipient")
         in_kind = t("zakat.payment_methods.goods") if goods
@@ -188,6 +197,7 @@ class ZakatController < ApplicationController
       tracker.refresh!
       @review = Zakat::PaymentReview.new(Current.user, tracker)
       @review_token = @review.token
+      @missing_currencies = calculator.unconverted_currencies
       @payable = @review.remaining
       @remaining_due = @review.due_remaining
       @early_only = @remaining_due.zero?

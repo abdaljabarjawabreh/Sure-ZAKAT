@@ -2,7 +2,7 @@
 <% in_money = ->(animals) { (value = herd_tracker.value_of(animals)) && t(".in_money", amount: format_money(Money.new(value, herd_tracker.calculator.currency))) } %>
 <% year = card.year %>
 <%= render DS::Card.new(class: "gap-4", data: { testid: "zakat-herd-#{card.category}" }) do %>
-  <div class="flex items-center justify-between gap-2">
+  <div class="flex flex-wrap items-center justify-between gap-2">
     <%= render "zakat/heading", icon: "paw-print", title: t("zakat.categories.#{card.category}") %>
     <% if card.due? %>
       <%= render DS::Pill.new(label: t("zakat.show.status_due"), tone: :red) %>
@@ -15,69 +15,63 @@
     <% end %>
   </div>
 
-  <div class="flex items-center gap-4">
-    <% if year %>
-      <%= render DS::ProgressRing.new(percent: year.percent_elapsed, size: 88, stroke_width: 8, tone: :success, label: t("zakat.show.year_progress")) %>
-      <div>
-        <p class="text-3xl font-semibold text-primary tabular-nums"><%= year.days_left %></p>
-        <p class="text-sm text-secondary"><%= t("zakat.show.days_unit", count: year.days_left) %></p>
-      </div>
-    <% else %>
-      <%= render DS::ProgressRing.new(percent: [ card.threshold_percent, 100 ].min, size: 88, stroke_width: 8, tone: :warning, label: t(".nisab_progress")) %>
-      <div>
-        <p class="text-lg font-medium text-primary"><%= t("zakat.show.no_timer") %></p>
-        <p class="text-sm text-secondary"><%= t(".starts_at", count: card.threshold) %></p>
-      </div>
-    <% end %>
-  </div>
-
   <% if card.unknown.any? %>
     <%= render DS::Alert.new(message: t(".unknown_grazing", names: card.unknown.to_sentence), variant: :warning) %>
   <% end %>
-
-  <dl class="space-y-2">
-    <%= render DS::DetailRow.new(label: t(".count"), value: t(".count_of_nisab", count: number_with_delimiter(card.count), nisab: card.threshold), align: :center) %>
-    <% if year %>
-      <%= render DS::DetailRow.new(label: t("zakat.show.started"), value: format_date(year.started_on), align: :center) %>
-      <%= render DS::DetailRow.new(label: t("zakat.show.ends"), value: format_date(year.ends_on), align: :center) %>
-    <% end %>
-  </dl>
-
-  <div class="mt-auto space-y-3">
-    <div class="space-y-1">
-      <p class="text-xs text-secondary"><%= render "zakat/why_link", item: "livestock", text: t("zakat.show.amount_title") %></p>
-      <% if card.due? %>
-        <% card.due_years.each do |due_year| %>
-          <p class="text-sm font-medium text-primary"><%= herd_tracker.choices(due_year).map { |choice| zakat_animals(choice) }.join(" #{t(".or")} ") %></p>
-          <% if (value = in_money.(due_year.remaining)) %>
-            <p class="text-sm text-primary privacy-sensitive"><%= value %></p>
+  <div class="rounded-lg bg-container-inset p-4 space-y-3" data-testid="herd-obligation">
+    <div class="text-xs text-secondary"><%= render "zakat/why_link", item: "livestock", text: t("zakat.show.amount_title") %></div>
+    <% if card.due? %>
+      <% card.due_years.each do |due_year| %>
+        <div class="space-y-1">
+          <% herd_tracker.choices(due_year).each_with_index do |choice, index| %>
+            <% if index.positive? %><p class="text-xs text-secondary"><%= t(".or") %></p><% end %>
+            <p class="text-lg font-semibold text-primary"><%= zakat_animals(choice) %></p>
+            <% if (value = in_money.(choice)) %>
+              <p class="text-sm text-secondary privacy-sensitive"><%= value %></p>
+            <% end %>
           <% end %>
           <p class="text-xs text-secondary"><%= t("zakat.show.year_ended", date: format_date(due_year.ends_on)) %></p>
-        <% end %>
-      <% elsif card.paid_ahead? %>
-        <p class="text-sm font-medium text-primary"><%= t(".given_ahead") %></p>
-      <% else %>
-        <p class="text-sm font-medium text-primary"><%= t("zakat.show.nothing_due") %></p>
-        <% if card.herd_due.any? %>
-          <% expected = year ? year.remaining(card.herd_due) : card.herd_due %>
-          <p class="text-xs text-secondary"><%= t(".expected", animals: zakat_animals(expected)) %></p>
-          <% if (value = in_money.(expected)) %>
-            <p class="text-xs text-secondary privacy-sensitive"><%= value %></p>
-          <% end %>
+        </div>
+      <% end %>
+      <% if card.due_years.many? %>
+        <p class="text-xs text-secondary"><%= t(".oldest") %></p>
+      <% end %>
+    <% elsif card.paid_ahead? %>
+      <p class="text-base font-medium text-primary"><%= t(".given_ahead") %></p>
+    <% else %>
+      <p class="text-lg font-semibold text-primary"><%= t("zakat.show.nothing_due") %></p>
+      <% if year && card.herd_due.any? %>
+        <% expected = year.remaining(card.herd_due) %>
+        <p class="text-sm text-secondary"><%= t(".expected", animals: zakat_animals(expected)) %></p>
+        <% if (value = in_money.(expected)) %>
+          <p class="text-sm text-secondary privacy-sensitive"><%= value %></p>
         <% end %>
       <% end %>
-    </div>
+    <% end %>
 
     <% if card.payable.any? %>
-      <%= render DS::Link.new(
-            text: card.due? ? t("zakat.show.pay") : t(".pay_early"),
+      <%= render DS::Link.new(text: card.due? ? t("zakat.show.pay") : t(".pay_early"),
             href: new_zakat_herd_payment_path(year_id: card.payable_year.id),
-            variant: card.due? ? :primary : :outline,
-            frame: :modal,
-            full_width: true
-          ) %>
+            variant: card.due? ? :primary : :outline, frame: :modal, full_width: true) %>
     <% elsif year && !card.paid_ahead? && card.herd_due.any? %>
-      <%= render DS::Alert.new(message: t("zakat.show.pay_too_early", days: herd_tracker.rules.early_payment_days), variant: :info) %>
+      <p class="text-sm text-secondary"><%= t("zakat.show.pay_too_early", days: herd_tracker.rules.early_payment_days) %></p>
+    <% end %>
+  </div>
+  <dl class="space-y-2 tabular-nums">
+    <%= render DS::DetailRow.new(label: t(".count"), value: number_with_delimiter(card.count)) %>
+    <%= render DS::DetailRow.new(label: t("zakat.show.nisab_title"), value: number_with_delimiter(card.threshold)) %>
+  </dl>
+  <div class="mt-auto flex items-center gap-3 border-t border-subdued pt-4">
+    <% if year %>
+      <%= render DS::ProgressRing.new(percent: [ year.percent_elapsed, 99 ].min, tone: :success, label: t("zakat.show.year_progress")) %>
+      <div class="space-y-1">
+        <p class="text-xs text-secondary"><%= t(".current") %></p>
+        <p class="text-base font-semibold text-primary"><%= t("zakat.summary.remaining", count: year.days_left) %></p>
+        <p class="text-xs text-secondary"><%= format_date(year.started_on) %> – <%= format_date(year.ends_on) %></p>
+      </div>
+    <% else %>
+      <%= render DS::ProgressRing.new(percent: card.count >= card.threshold ? 100 : [ card.threshold_percent, 99 ].min, tone: :warning, label: t(".nisab_progress")) %>
+      <p class="text-sm text-secondary"><%= t(".starts_at", count: card.threshold) %></p>
     <% end %>
   </div>
 <% end %>

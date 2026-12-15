@@ -4,7 +4,9 @@
   <% dialog.with_header(title: why.title) %>
   <% dialog.with_body do %>
     <div class="space-y-5">
-      <% if why.amount %>
+      <% if @tracker %>
+        <%= render "zakat/calculation", tracker: @tracker %>
+      <% elsif why.amount %>
         <dl class="space-y-2">
           <%= render DS::DetailRow.new(label: t(".amount"), value: money.(why.amount), value_class: "font-medium privacy-sensitive") %>
           <% if why.zakat_share %>

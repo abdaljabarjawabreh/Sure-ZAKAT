@@ -1,24 +1,36 @@
 <%# locals: (scenario:) %>
-<% max = scenario.spendable.ceil %>
+<% step = (10.to_d**(-Money::Currency.new(scenario.currency).default_precision)).to_s("F") %>
 <div class="grid grid-cols-1 @3xl:grid-cols-2 gap-4 items-start">
-  <%= render DS::Card.new(class: "gap-4") do %>
-    <%= render "zakat/heading", icon: "sliders-horizontal", title: t(".title") %>
-    <p class="text-sm text-secondary"><%= t(".hint") %></p>
-    <%= styled_form_with scope: :scenario, url: scenario_zakat_path, method: :get, class: "space-y-4", data: { controller: "auto-submit-form", turbo_frame: "zakat_scenario" } do |form| %>
-      <%= form.range_field :spend,
-            label: t(".spend"), value: scenario.spend.to_i, min: 0, max: [ max, 1 ].max, step: [ max / 200, 1 ].max,
-            disabled: max.zero?, class: "w-full cursor-pointer",
-            data: { auto_submit_form_target: "auto", autosubmit_debounce_timeout: 150 } %>
-      <%= form.number_field :receive,
-            label: t(".receive", currency: scenario.currency), value: (scenario.receive if scenario.receive.positive?), min: 0, step: "any", placeholder: "0",
-            data: { auto_submit_form_target: "auto" } %>
-      <%= form.select :sell,
-            scenario.sellable_accounts.map { |a| [ "#{a.name} (#{format_money(Money.new(a.balance, a.currency), precision: 0)})", a.id ] },
-            { label: t(".sell"), include_blank: t(".sell_nothing"), selected: scenario.account&.id },
-            { data: { auto_submit_form_target: "auto" } } %>
-      <%= form.number_field :price,
-            label: t(".price", currency: scenario.currency), help_text: t(".price_hint"), value: (scenario.price if scenario.account), min: 0, step: "any",
-            data: { auto_submit_form_target: "auto" } %>
+  <%= render DS::Card.new(class: "gap-4 min-w-0") do %>
+    <%= styled_form_with scope: :scenario, url: scenario_zakat_path, method: :get, class: "space-y-4",
+          data: { controller: "zakat-scenario auto-submit-form", turbo_frame: "zakat_scenario" } do |form| %>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <%= render "zakat/heading", icon: "sliders-horizontal", title: t(".title") %>
+        <%= render DS::Button.new(text: t(".reset"), icon: "rotate-ccw", variant: :ghost, size: :sm, type: :button,
+                                  data: { action: "zakat-scenario#clear" }) %>
+      </div>
+      <p class="text-sm text-secondary"><%= t(".hint") %></p>
+      <div class="space-y-2">
+        <%= form.number_field :spend, label: t(".spend", currency: scenario.currency), min: 0, max: scenario.spendable,
+              step: step, value: scenario.spend, disabled: scenario.spendable.zero?,
+              data: { zakat_scenario_target: "amount", action: "input->zakat-scenario#typeAmount", auto_submit_form_target: "auto", autosubmit_trigger_event: "input" } %>
+        <%= tag.input type: "range", min: 0, max: scenario.spendable, value: scenario.spend, step: step,
+              disabled: scenario.spendable.zero?, class: "w-full cursor-pointer accent-primary", aria: { label: t(".spend", currency: scenario.currency) },
+              data: { zakat_scenario_target: "slider", action: "input->zakat-scenario#slide", auto_submit_form_target: "auto", autosubmit_debounce_timeout: 150 } %>
+        <p class="text-xs text-secondary privacy-sensitive"><%= t(".available", amount: format_money(Money.new(scenario.spendable, scenario.currency))) %></p>
+      </div>
+      <%= form.number_field :receive, label: t(".receive", currency: scenario.currency), value: (scenario.receive if scenario.receive.positive?),
+            min: 0, step: step, placeholder: "0", data: { auto_submit_form_target: "auto", autosubmit_trigger_event: "input" } %>
+      <% if scenario.sellable_accounts.any? %>
+        <%= form.select :sell, scenario.sellable_accounts.map { |a| [ "#{a.name} (#{format_money(a.balance_money)})", a.id ] },
+              { label: t(".sell"), include_blank: t(".sell_nothing"), selected: scenario.account&.id },
+              { data: { zakat_scenario_target: "asset", action: "change->zakat-scenario#changeAsset", auto_submit_form_target: "auto" } } %>
+        <%= tag.fieldset hidden: !scenario.account, disabled: !scenario.account, data: { zakat_scenario_target: "sale" } do %>
+          <%= form.number_field :price, label: t(".price", currency: scenario.currency), help_text: t(".price_hint"),
+                value: (scenario.price if scenario.account), min: 0, step: step,
+                data: { auto_submit_form_target: "auto", autosubmit_trigger_event: "input" } %>
+        <% end %>
+      <% end %>
     <% end %>
   <% end %>
 

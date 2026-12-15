@@ -3,8 +3,15 @@
 <% by_value = Current.user.zakat_animals_by_value? %>
 <% if herds.any? %>
   <div class="space-y-4">
-    <div class="grid grid-cols-1 @2xl:grid-cols-3 gap-4">
-      <%= render partial: "zakat/herd_card", collection: herds, as: :card, locals: { herd_tracker: herd_tracker } %>
+    <div class="flex flex-wrap justify-between items-center gap-3">
+      <div>
+        <h2 class="text-lg font-semibold text-primary"><%= t(".title") %></h2>
+        <p class="text-sm text-secondary"><%= t(".hint") %></p>
+      </div>
+      <%= render DS::Link.new(text: t(".add"), icon: "plus", href: new_other_asset_path, variant: :outline, frame: :modal) %>
+    </div>
+    <div class="<%= class_names("grid grid-cols-1 gap-4", "@2xl:grid-cols-2": herds.many?, "@5xl:grid-cols-3": herds.size >= 3) %>">
+      <%= render partial: "zakat/herd_card", collection: herds.sort_by { |herd| herd.due? ? 0 : 1 }, as: :card, locals: { herd_tracker: herd_tracker } %>
     </div>
 
     <%= render DS::Card.new(class: "gap-4", data: { testid: "zakat-animal-value" }) do %>
@@ -25,6 +32,7 @@
             <% end %>
           </div>
           <p class="text-xs text-secondary"><%= t(".price_hint") %></p>
+          <%= render DS::Alert.new(message: t(".record_only"), variant: :info) %>
         <% end %>
       <% end %>
     <% end %>

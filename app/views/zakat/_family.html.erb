@@ -1,5 +1,5 @@
 <%# locals: (people:, fitr:) %>
-<% money = ->(amount, precision: 2) { format_money(Money.new(amount, fitr.currency), precision: precision) } %>
+<% money = ->(amount, precision: Money::Currency.new(fitr.currency).default_precision) { format_money(Money.new(amount, fitr.currency), precision: precision) } %>
 <div class="space-y-4">
   <%= render DS::Card.new(class: "gap-4") do %>
     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -8,30 +8,30 @@
     </div>
     <p class="text-sm text-secondary"><%= t(".hint") %></p>
 
-    <div class="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 @xs:grid-cols-2 gap-3">
       <% { total_due: people.total_due, total_expected: people.total_expected }.each do |label, amount| %>
-        <div class="rounded-lg bg-container-inset p-3">
+        <div class="rounded-lg bg-container-inset p-4 space-y-1">
           <p class="text-xs text-secondary"><%= t(".#{label}") %></p>
-          <p class="text-2xl font-semibold text-primary privacy-sensitive"><%= money.(amount) %></p>
+          <p class="text-2xl font-semibold text-primary privacy-sensitive break-all tabular-nums"><%= money.(amount) %></p>
         </div>
       <% end %>
     </div>
 
-    <div class="space-y-4">
+    <div class="divide-y divide-subdued">
       <% people.list.each do |person| %>
-        <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="grid grid-cols-1 @2xl:grid-cols-2 items-center gap-2 py-4 first:pt-0 last:pb-0">
           <div class="flex items-center gap-3 min-w-0">
             <%= render DS::FilledIcon.new(variant: :container, icon: person.relation == "child" ? "baby" : "user", size: "sm") %>
             <div class="min-w-0">
               <div class="flex items-center gap-2 text-sm font-medium text-primary">
-                <span class="truncate"><%= person.name %></span>
+                <span class="wrap-anywhere"><%= person.name %></span>
                 <%= render DS::Pill.new(label: t("zakat.relations.#{person.relation}"), tone: :gray, marker: false) %>
               </div>
               <p class="text-xs text-secondary">
                 <% if person.exempt %>
                   <%= render "zakat/why_link", item: "minor", text: t(".exempt") %>
                 <% else %>
-                  <span class="privacy-sensitive"><%= t(".wealth", amount: money.(person.wealth, precision: 0)) %></span>
+                  <span class="privacy-sensitive"><%= t(".wealth", amount: money.(person.wealth)) %></span>
                   ·
                   <% if person.cycle&.due? %>
                     <%= t("zakat.show.year_ended", date: format_date(person.cycle.ends_on)) %>
@@ -47,9 +47,10 @@
               </p>
             </div>
           </div>
-          <div class="ml-auto flex items-center gap-2">
+          <div class="flex flex-wrap items-center justify-between @2xl:justify-end gap-2 pl-9 @2xl:pl-0">
             <% unless person.exempt %>
-              <div class="text-right">
+              <div class="flex flex-wrap gap-x-2 @2xl:block @2xl:text-right tabular-nums">
+                <p class="text-sm text-secondary"><%= t(".due_now") %></p>
                 <p class="text-sm font-medium text-primary privacy-sensitive"><%= money.(person.due) %></p>
                 <% if person.expected.positive? %>
                   <p class="text-xs text-secondary privacy-sensitive"><%= t(".expected", amount: money.(person.expected)) %></p>
@@ -58,9 +59,9 @@
             <% end %>
             <% if person.dependant %>
               <% if person.can_pay %>
-                <%= render DS::Link.new(text: t("zakat.show.donate"), href: record_zakat_path(kind: "dependant", key: person.dependant.id), variant: :outline, size: :sm, frame: :modal) %>
+                <%= render DS::Link.new(text: t(person.due.zero? ? "zakat.show.donate_early" : "zakat.show.donate"), href: record_zakat_path(kind: "dependant", key: person.dependant.id), variant: :outline, size: :sm, frame: :modal) %>
               <% end %>
-              <%= render DS::Link.new(variant: "icon", size: "sm", icon: "pencil", href: edit_zakat_dependant_path(person.dependant), frame: :modal, aria_label: t(".edit", name: person.name), title: t(".edit", name: person.name)) %>
+              <%= render DS::Link.new(variant: "icon", class: "ml-auto @2xl:ml-0", size: "sm", icon: "pencil", href: edit_zakat_dependant_path(person.dependant), frame: :modal, aria_label: t(".edit", name: person.name), title: t(".edit", name: person.name)) %>
             <% end %>
           </div>
         </div>
@@ -74,25 +75,30 @@
 
   <%= render DS::Card.new(class: "gap-4", data: { testid: "zakat-fitr" }) do %>
     <% paid_count = fitr.people.size - fitr.unpaid.size %>
-    <div class="flex items-center justify-between gap-2">
-      <%= render "zakat/heading", icon: "wheat", title: t(".fitr_title", year: fitr.hijri_year) %>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <%= render "zakat/heading", icon: "wheat", title: t("zakat.logs.fitr_title") %>
+        <p class="mt-1 text-xs text-secondary"><%= t(".ramadan_year", year: fitr.hijri_year) %></p>
+      </div>
       <%= render DS::Pill.new(label: t(".fitr_paid_count", paid: paid_count, total: fitr.people.size), tone: fitr.unpaid.empty? ? :green : :gray, marker: false) %>
     </div>
 
     <div class="grid grid-cols-1 @3xl:grid-cols-2 gap-6">
       <div class="space-y-4">
-        <div class="flex items-center gap-4">
-          <%= render DS::ProgressRing.new(percent: paid_count * 100 / fitr.people.size, size: 88, stroke_width: 8, tone: :success, label: t(".fitr_progress")) %>
-          <div>
-            <p class="text-2xl font-semibold text-primary"><%= t("zakat.show.crop_kg", kg: zakat_kilos(fitr.remaining_kilos)) %></p>
-            <p class="text-sm text-secondary"><%= t(".fitr_left", staple: t("zakat.fitr_staples.#{fitr.staple}")) %></p>
-            <% if fitr.remaining_value %>
-              <p class="text-sm text-secondary privacy-sensitive"><%= t(".fitr_value", amount: money.(fitr.remaining_value)) %></p>
+        <div class="flex items-center gap-4 rounded-lg bg-container-inset p-4">
+          <%= render DS::ProgressRing.new(percent: paid_count * 100 / fitr.people.size, size: 64, stroke_width: 6, tone: :success, label: t(".fitr_progress")) %>
+          <div class="min-w-0">
+            <% if fitr.unpaid.empty? %>
+              <p class="text-base font-medium text-primary"><%= t(".complete") %></p>
+            <% else %>
+              <p class="text-xl font-semibold text-primary privacy-sensitive break-all"><%= fitr.remaining_value ? money.(fitr.remaining_value) : t("zakat.show.crop_kg", kg: zakat_kilos(fitr.remaining_kilos)) %></p>
+              <p class="text-sm text-secondary"><%= t(".remaining", count: fitr.unpaid.size) %></p>
+              <p class="text-xs text-secondary"><%= t(".basis", staple: t("zakat.fitr_staples.#{fitr.staple}"), kg: zakat_kilos(fitr.kilos_each)) %></p>
             <% end %>
           </div>
         </div>
         <dl class="space-y-2">
-          <%= render DS::DetailRow.new(label: t(".fitr_each"), value: t("zakat.show.crop_kg", kg: zakat_kilos(fitr.kilos_each))) %>
+          <%= render DS::DetailRow.new(label: t(".fitr_each"), value: fitr.value_each ? money.(fitr.value_each) : t("zakat.show.crop_kg", kg: zakat_kilos(fitr.kilos_each)), value_class: "privacy-sensitive") %>
           <%= render DS::DetailRow.new(label: t(".ramadan"), value: format_date(fitr.ramadan_on)) %>
           <%= render DS::DetailRow.new(label: t(".eid"), value: format_date(fitr.eid_on)) %>
         </dl>
@@ -112,9 +118,15 @@
       </div>
 
       <div class="space-y-3">
+        <h3 class="text-sm font-medium text-primary"><%= t(".people") %></h3>
         <% fitr.people.each do |person| %>
-          <div class="flex items-center justify-between gap-3">
-            <span class="min-w-0 truncate text-sm text-primary"><%= person.name %></span>
+          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-subdued pt-3">
+            <div class="min-w-0">
+              <p class="text-sm text-primary wrap-anywhere"><%= person.name %></p>
+              <% if person.paid? %>
+                <p class="text-xs text-secondary privacy-sensitive"><%= person.payment.paid_value ? format_money(Money.new(person.payment.paid_value, person.payment.currency)) : t("zakat.show.crop_kg", kg: zakat_kilos(person.payment.kilos)) %></p>
+              <% end %>
+            </div>
             <% if person.paid? %>
               <div class="flex items-center gap-2">
                 <%= render DS::Pill.new(label: t("zakat.show.paid_on", date: format_date(person.payment.paid_on)), tone: :green) %>
@@ -126,7 +138,7 @@
           </div>
         <% end %>
         <% if fitr.unpaid.size > 1 %>
-          <%= render DS::Link.new(text: t(".fitr_pay_all", count: fitr.unpaid.size), href: record_zakat_path(kind: "fitr", key: "all"), variant: :outline, full_width: true, frame: :modal) %>
+          <%= render DS::Link.new(text: t(".fitr_pay_all", count: fitr.unpaid.size), href: record_zakat_path(kind: "fitr", key: "all"), variant: :primary, full_width: true, frame: :modal) %>
         <% end %>
       </div>
     </div>

@@ -1,9 +1,9 @@
 <%# locals: (scenario:) %>
 <% result = scenario.result %>
-<% money = ->(amount, precision: 2) { format_money(Money.new(amount, scenario.currency), precision: precision) } %>
-<%= turbo_frame_tag "zakat_scenario", class: "block", "aria-live": "polite" do %>
+<% money = ->(amount) { format_money(Money.new(amount, scenario.currency)) } %>
+<%= turbo_frame_tag "zakat_scenario", class: "block min-w-0", "aria-live": "polite" do %>
   <%= render DS::Card.new(class: "gap-4") do %>
-    <div class="flex items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <%= render "zakat/heading", icon: "git-compare", title: t(".title") %>
       <%= render DS::Pill.new(
             label: t(".outcomes.#{result.outcome}.label"), marker: false,
@@ -11,31 +11,38 @@
           ) %>
     </div>
 
-    <% if scenario.spend.positive? %>
-      <p class="text-sm text-secondary privacy-sensitive"><%= t(".spending", amount: money.(scenario.spend, precision: 0)) %></p>
-    <% end %>
-    <% if scenario.account %>
-      <p class="text-sm text-secondary privacy-sensitive"><%= t(".selling", name: scenario.account.name, amount: money.(scenario.price, precision: 0)) %></p>
-    <% end %>
-
-    <% rows = [ [ t(".wealth"), result.wealth_before, result.wealth_after ], [ t(".zakat"), result.zakat_before, result.zakat_after ] ] %>
-    <%= render DS::Table.new(rows: rows, label: t(".title"), inset: true) do |table| %>
-      <% table.with_column(t("zakat.show.item")) { |row| row[0] } %>
-      <% table.with_column(t(".now"), numeric: true, class: "privacy-sensitive") { |row| money.(row[1]) } %>
-      <% table.with_column(t(".then"), numeric: true, class: "privacy-sensitive") { |row| money.(row[2]) } %>
-    <% end %>
-
-    <dl class="space-y-2">
-      <%= render DS::DetailRow.new(label: t(".difference"), value: "#{"+" if result.zakat_change.positive?}#{money.(result.zakat_change)}", value_class: "font-medium privacy-sensitive") %>
+    <div class="rounded-lg bg-container-inset p-4 space-y-2 tabular-nums">
+      <p class="text-sm text-secondary"><%= t(".zakat") %></p>
+      <p class="text-3xl font-semibold text-primary privacy-sensitive break-all" data-testid="scenario-estimate"><%= money.(result.zakat_after) %></p>
+      <p class="text-sm text-secondary privacy-sensitive">
+        <%= t(".before", amount: money.(result.zakat_before)) %>
+        <% if scenario.changed? %>
+          · <%= t(".difference") %> <%= "+" if result.zakat_change.positive? %><%= money.(result.zakat_change) %>
+        <% end %>
+      </p>
+    </div>
+    <dl class="space-y-2 tabular-nums">
+      <%= render DS::DetailRow.new(label: t(".wealth"), value: money.(result.wealth_before), class: "flex-wrap", value_class: "privacy-sensitive") %>
+      <% if scenario.spend.positive? %>
+        <%= render DS::DetailRow.new(label: t(".spent"), value: money.(-scenario.spend), class: "flex-wrap", value_class: "privacy-sensitive") %>
+      <% end %>
+      <% if scenario.receive.positive? %>
+        <%= render DS::DetailRow.new(label: t(".received"), value: money.(scenario.receive), class: "flex-wrap", value_class: "privacy-sensitive") %>
+      <% end %>
+      <% if scenario.account %>
+        <%= render DS::DetailRow.new(label: t(".sale"), value: t(".selling", name: scenario.account.name, amount: money.(scenario.price)), class: "flex-wrap", value_class: "privacy-sensitive wrap-anywhere") %>
+      <% end %>
+      <%= render DS::DetailRow.new(label: t(".after"), value: money.(result.wealth_after), class: "flex-wrap border-t border-primary pt-3", value_class: "font-semibold privacy-sensitive") %>
+    </dl>
+    <div class="space-y-2">
+      <p class="text-sm text-primary"><%= t(".outcomes.#{result.outcome}.text") %></p>
       <% if result.ends_on %>
-        <%= render DS::DetailRow.new(label: t("zakat.show.ends"), value: format_date(result.ends_on)) %>
+        <p class="text-xs text-secondary"><%= t("zakat.family.year_ends", date: format_date(result.ends_on)) %></p>
       <% end %>
       <% if scenario.room %>
-        <%= render DS::DetailRow.new(label: t(".room"), value: money.(scenario.room, precision: 0), value_class: "privacy-sensitive") %>
+        <p class="text-xs text-secondary privacy-sensitive"><%= t(".room", amount: money.(scenario.room)) %></p>
       <% end %>
-    </dl>
-
-    <p class="text-sm text-secondary"><%= t(".outcomes.#{result.outcome}.text") %></p>
+    </div>
     <%= render DS::Note.new(title: t(".evasion_title")) do %><p><%= t(".evasion_note") %></p><% end %>
   <% end %>
 <% end %>

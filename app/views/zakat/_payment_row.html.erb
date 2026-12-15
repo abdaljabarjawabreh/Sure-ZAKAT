@@ -5,17 +5,20 @@
      (t("zakat.payment_methods.goods") if payment.payment_method == "goods"),
      payment.note.presence
    ].compact %>
-<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
   <div class="flex items-center gap-3 min-w-0">
     <%= render DS::FilledIcon.new(variant: :container, icon: payment.payment_method == "goods" ? "package" : "hand-coins", size: "sm") %>
     <div class="min-w-0">
-      <p class="text-sm font-medium text-primary truncate"><%= payment.recipient.presence || t(".no_recipient") %></p>
-      <p class="text-xs text-secondary"><%= safe_join(details, " · ") %></p>
+      <p class="text-sm font-medium text-primary wrap-anywhere"><%= payment.recipient.presence || t(".no_recipient") %></p>
+      <p class="text-xs text-secondary wrap-anywhere"><%= safe_join(details, " · ") %></p>
     </div>
   </div>
-  <div class="ml-auto flex items-center gap-2">
+  <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
     <span class="text-sm font-medium text-primary privacy-sensitive"><%= format_money(Money.new(payment.amount, payment.currency)) %></span>
     <% if payment.paid? %>
+      <% if payment.used? && payment.credit.positive? %>
+        <span class="text-xs text-secondary privacy-sensitive"><%= t(".unused", amount: format_money(Money.new(payment.credit, payment.currency))) %></span>
+      <% end %>
       <%= render DS::Pill.new(label: payment.credit.zero? ? t(".counted") : t(".credit"), tone: payment.credit.zero? ? :green : :indigo, marker: false) %>
     <% else %>
       <%= render DS::Pill.new(label: t(".overdue"), tone: :red, marker: false) if payment.overdue? %>

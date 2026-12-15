@@ -34,12 +34,13 @@ class Zakat::People
 
     def person(holder, tracker, relation:, dependant: nil)
       exempt = dependant&.exempt? || false
+      payable = exempt ? 0.to_d : tracker.payable_remaining
       Person.new(
         name: dependant ? dependant.name : holder.display_name, relation: relation, dependant: dependant,
         wealth: tracker.calculator.net_wealth, nisab_reached: tracker.calculator.nisab_reached?,
         cycle: (tracker.open_cycle unless exempt), exempt: exempt,
         due: exempt ? 0.to_d : tracker.remaining_due, expected: exempt ? 0.to_d : tracker.expected_amount,
-        can_pay: !exempt && tracker.payable_cycles.any?, payable: exempt ? 0.to_d : tracker.payable_remaining,
+        can_pay: payable.positive?, payable: payable,
         last_paid_on: holder.zakat_cycles.paid.maximum(:paid_on)
       )
     end

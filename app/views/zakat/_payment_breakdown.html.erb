@@ -1,0 +1,26 @@
+<%# locals: (review:, missing:) %>
+<% if missing.any? %>
+  <%= render DS::Alert.new(title: t("zakat.summary.incomplete"), message: t("zakat.show.missing_rate", currencies: missing.to_sentence), variant: :warning) %>
+<% end %>
+<div class="rounded-lg bg-container-inset p-4 space-y-3">
+  <dl class="space-y-2 tabular-nums" data-testid="zakat-payment-breakdown">
+    <%= render DS::DetailRow.new(label: t("zakat.donation.completed"), value: format_money(Money.new(review.completed, review.currency)), value_class: "privacy-sensitive") %>
+    <% if review.early.positive? %>
+      <%= render DS::DetailRow.new(label: t("zakat.donation.early"), value: format_money(Money.new(review.early, review.currency)), value_class: "privacy-sensitive") %>
+    <% end %>
+    <% if review.credit.positive? %>
+      <%= render DS::DetailRow.new(label: t("zakat.donation.credit"), value: format_money(Money.new(-review.credit, review.currency)), value_class: "privacy-sensitive") %>
+    <% end %>
+    <div class="flex flex-wrap items-baseline justify-between gap-2 border-t border-primary pt-3 text-primary font-semibold">
+      <dt class="text-sm"><%= t("zakat.donation.amount") %></dt>
+      <dd class="text-xl privacy-sensitive"><%= format_money(Money.new(review.remaining, review.currency)) %></dd>
+    </div>
+  </dl>
+  <p class="text-xs text-secondary privacy-sensitive">
+    <% if review.due_remaining.positive? && review.early.positive? %>
+      <%= t("zakat.donation.confirm_mixed", due: format_money(Money.new(review.due_remaining, review.currency)), early: format_money(Money.new(review.early, review.currency))) %>
+    <% else %>
+      <%= t(review.due_remaining.zero? ? "zakat.donation.confirm_early" : "zakat.donation.confirm_due") %>
+    <% end %>
+  </p>
+</div>

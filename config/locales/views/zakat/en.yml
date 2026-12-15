@@ -43,6 +43,40 @@ en:
       zakat_purpose: Stock purpose - Zakat
       zakat_purpose_hint: Short-term stocks count their full value, 2.5% of it. For long-term stocks you are asked whether the company pays Zakat and, if not, about the dividends you received.
   zakat:
+    summary:
+      incomplete: Some balances could not be converted
+      paid_of: "%{paid} paid of %{total}"
+      completed:
+        one: "For the year ending %{date}"
+        other: "%{count} completed years, starting with the year ending %{date}"
+      advance: "%{amount} in unused payment credit"
+      explain: How was this calculated?
+      estimate: Year-end estimate
+      optional: "Nothing is due today. You can record %{amount} early."
+      about_hawl: About Hawl
+      about_nisab: About nisab
+      unknown: Unable to determine the threshold
+      covered: Your payment credit covers this estimate.
+      estimate_hint: This estimate can change as your wealth changes.
+      due_hint: This amount is based on your wealth when the year ended.
+      shortfall: "Your eligible wealth is %{amount} below the current threshold."
+      no_completed: There are no unpaid completed years.
+      hawl: Zakat year (Hawl)
+      ended: Year completed
+      remaining:
+        one: "1 day left"
+        other: "%{count} days left"
+      threshold: "Current threshold · %{amount}"
+    calculation:
+      today: Today's eligible wealth
+      accounts: View included accounts
+      history: Completed years
+      formula: "%{base} × %{rate}"
+      due: Remaining due
+      running: Estimate for running years
+      unused: Unused payment credit
+      excluded: Wealth already assessed early
+      note: Completed years use the wealth and rate at each year end. Today's balance can differ.
     safety:
       record_hint: Sure records the payment in your accounts. No money will be transferred.
       changed: The payment changed or the review expired. Please review it again.
@@ -280,6 +314,9 @@ en:
       mixed: Half rain, half paid water (7.5%)
       paid: Fully paid water (5%)
     animals:
+      title: Your herds
+      hint: Each type of livestock has its own threshold and Zakat year.
+      record_only: Sure logs the value here. Record the expense separately in Transactions if needed.
       price: "Price of %{animal} (%{currency})"
       value_title: Giving money instead
       by_value: Give the value of the animals
@@ -317,13 +354,18 @@ en:
       hijri: Hijri
       gregorian: Gregorian
     logs:
-      paid_so_far: Paid so far
+      paid_so_far: Zakat settled on wealth
+      scope: Includes credit applied to settled years. Fitr, livestock and crops are tracked separately.
+      charts: View trends and breakdown
+      view_payments: View instalments
+      recipient: "Given to %{name}"
       payments_count:
         one: "%{count} payment"
         other: "%{count} payments"
       paid_on_title: What it was paid on
-      details: Details
+      details: View calculation and payments
       kind_title: Paid in kind
+      mixed_kind_title: Livestock and crops
       paid_as_money: "paid as %{amount}"
       given_to: Given to
       given_on: Given on
@@ -331,8 +373,9 @@ en:
       fitr_label: "%{name}, Ramadan %{year}, %{staple}"
       kind_label: "%{name}, paid %{date}"
       lot: "Received %{started}, year ends %{ends}"
-      empty_title: No payments yet
-      empty_hint: Zakat you pay is kept here with everything that contributed to it.
+      empty_title: No Zakat history yet
+      empty_hint: Settled years, livestock, crops and Fitr appear here.
+      instalments: Find individual instalments in Payments.
       paid_on: Paid on %{date}
       year: "Year %{started} to %{ends} (%{calendar}), %{madhhab} rules"
       no_madhhab: no madhhab
@@ -396,6 +439,8 @@ en:
       category: Who they are
       category_none: Not recorded
     herd_card:
+      current: Current Zakat year
+      oldest: The next payment applies to the oldest unpaid year.
       paid_ahead: Given ahead
       nisab_progress: Animals as a share of the nisab
       starts_at:
@@ -430,6 +475,7 @@ en:
       empty: No dates yet. They appear once a year starts or a payment is planned.
     payments:
       due_title: Left to pay
+      not_applied: Planned amounts count towards Zakat once you record the payment.
       due_progress: Share of what is due already paid
       left_of: "of %{amount} due"
       advance_title: Paid in advance
@@ -439,6 +485,7 @@ en:
       advance_not_allowed: Your school or your wealth does not allow paying ahead at the moment.
       planned_title: Planned
       next_planned: "Next on %{date}"
+      overdue_total: "Overdue since %{date}"
       nothing_planned: No payments planned
       add: Add a payment
       planned_list: Planned payments
@@ -453,6 +500,7 @@ en:
       everyone: "%{count} people"
       in_kind_hint: "Paid in kind, so nothing is added to your transactions. It is kept in Logs."
     payment_row:
+      unused: "%{amount} unused"
       no_recipient: Recipient not recorded
       counted: Counted
       credit: Credit
@@ -461,11 +509,13 @@ en:
       remove_title: Remove this payment?
       remove_body: It will no longer count towards your Zakat.
     scenario:
-      title: What if
-      hint: Try a change before you make it. Nothing here is saved.
-      spend: I spend
-      receive: "I receive (%{currency})"
-      sell: I sell
+      title: Try a change
+      reset: Reset
+      hint: This preview leaves your accounts and completed years unchanged.
+      available: "Available cash · %{amount}"
+      spend: "Spend (%{currency})"
+      receive: "Receive (%{currency})"
+      sell: Sell an asset
       sell_nothing: Nothing
       price: "Sale price (%{currency})"
       price_hint: Leave empty to use its current value.
@@ -473,18 +523,23 @@ en:
       title: What changes
       spending: "Spending %{amount}"
       selling: "Selling %{name} for %{amount}"
-      wealth: Net wealth
-      zakat: Zakat at the year end
+      wealth: Net wealth today
+      before: "Current estimate %{amount}"
+      after: Projected net wealth
+      received: Money received
+      spent: Spending
+      sale: Asset sale
+      zakat: Estimated year-end Zakat
       now: Now
       then: After
-      difference: Difference in Zakat
-      room: You can spend before falling below the nisab
+      difference: Change
+      room: "Current margin above nisab · %{amount}"
       evasion_title: Not a way around Zakat
       evasion_note: Spending on what you need is fine. Getting rid of wealth before the year ends in order to escape Zakat is not allowed, and scholars hold that Zakat stays due on it.
       outcomes:
         continues:
           label: Year goes on
-          text: You stay above the nisab and your year carries on.
+          text: Your current Zakat year would continue.
         starts:
           label: Year starts
           text: This takes you to the nisab, so a new year would start that day.
@@ -499,10 +554,18 @@ en:
           text: You would still be below the nisab, so no year starts.
     family:
       title: Family Zakat
-      hint: Everyone has their own nisab and their own year. What each person owes is added up here, but their wealth is never put together to reach one nisab.
+      due_now: Due now
+      ramadan_year: "Ramadan %{year}"
+      people: Payment status
+      complete: Recorded for everyone
+      remaining:
+        one: "Remaining for one person"
+        other: "Remaining for %{count} people"
+      basis: "%{kg} kg per person · %{staple}"
+      hint: Each person has a separate nisab and Zakat year. Only the amounts owed are added together.
       add: Add a person
-      total_due: Due now for everyone
-      total_expected: Expected at the year ends
+      total_due: Family total due
+      total_expected: Year-end estimates
       exempt: A child owes no Zakat on money in your school
       wealth: "%{amount} net"
       year_ends: "Year ends %{date}"
@@ -521,7 +584,7 @@ en:
       fitr_when: Give it before the Eid prayer
       staple: Food given
       price_per_kg: "Price per kg (%{currency})"
-      price_per_kg_hint: Your school accepts the value in money. Enter the local price to see it.
+      price_per_kg_hint: Enter a price to record Fitr in money. Leave it blank to record food.
       fitr_undo: "Undo for %{name}"
       fitr_pay_all:
         one: "Record payment for %{count} person"
@@ -792,7 +855,7 @@ en:
       price_override: "Your own %{metal} price per gram (%{currency})"
       live_price_note: Follows the live market price, refreshed every minute. Last updated %{time}.
       price_is_override: Using the price you entered instead of the live price.
-      price_unavailable: The live price could not be fetched. Enter a price per gram above.
+      price_unavailable: Metal prices are unavailable. Enter a price per gram in Zakat settings.
       wealth_title: Zakatable wealth
       missing_rate: "No exchange rate for %{currencies}. Those amounts are missing from the figures below."
       nisab_reached: Nisab reached

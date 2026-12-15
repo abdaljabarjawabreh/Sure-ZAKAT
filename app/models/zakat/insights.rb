@@ -32,6 +32,16 @@ class Zakat::Insights
 
   def currency = calculator.currency
 
+  def nisab_gap
+    [ calculator.threshold - calculator.net_wealth, 0.to_d ].max if calculator.threshold
+  end
+
+  def paid_percent(credit, remaining)
+    return 0 unless credit.positive?
+
+    (100 * credit / (credit + remaining)).floor
+  end
+
   # Net wealth as a share of the nisab, uncapped.
   def nisab_percent
     limit = calculator.threshold
@@ -91,6 +101,12 @@ class Zakat::Insights
 
   def payments
     @payments ||= @user.zakat_cycles.paid.logged.order(:paid_on).to_a
+  end
+
+  def paid_totals
+    payments.group_by(&:currency).transform_values do |cycles|
+      cycles.sum { |cycle| (cycle.snapshot["total_amount"] || cycle.paid_amount).to_d }
+    end
   end
 
   def total_paid

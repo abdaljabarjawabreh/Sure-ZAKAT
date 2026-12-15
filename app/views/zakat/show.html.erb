@@ -20,14 +20,14 @@
      data-zakat-tour-welcome-body-value="<%= t("zakat.tour.welcome.body") %>"
      data-zakat-tour-auto-value="<%= !Current.user.zakat_tour_seen? %>"
      data-zakat-tour-seen-url-value="<%= tour_seen_zakat_path %>">
-  <header class="flex items-start justify-between gap-4">
+  <header class="flex flex-wrap items-start justify-between gap-4">
     <div>
       <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
       <p class="text-sm text-secondary mt-1">
         <%= calc.rules.madhhab ? t(".subtitle", madhhab: t("zakat.madhhabs.#{calc.rules.madhhab}")) : t(".subtitle_no_madhhab") %>
       </p>
     </div>
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       <% if Current.user.ai_enabled? && Current.user.zakat_assistant_enabled? %>
         <%= button_to chats_path, params: { chat: { content: t(".ask_assistant_prompt") } }, class: "inline-flex items-center gap-1.5 rounded-lg border border-primary bg-container px-3 py-1.5 text-sm font-medium text-primary hover:bg-container-hover", data: { testid: "zakat-ask-assistant" } do %>
           <%= icon "sparkles", size: "sm" %>
@@ -49,9 +49,9 @@
   <% end %>
 
   <%= render DS::Tabs.new(active_tab: @active_tab, url_param_key: "tab", testid: "zakat-tabs") do |tabs| %>
-    <% tabs.with_nav(classes: "overflow-x-auto no-scrollbar") do |nav| %>
+    <% tabs.with_nav(classes: "flex-wrap @lg:flex-nowrap") do |nav| %>
       <% @tabs.each do |tab| %>
-        <% nav.with_btn(id: tab, label: t(".tabs.#{tab}"), classes: "min-w-max") %>
+        <% nav.with_btn(id: tab, label: t(".tabs.#{tab}"), classes: "min-w-max basis-1/3 grow @lg:basis-0 min-h-9") %>
       <% end %>
     <% end %>
 
@@ -64,126 +64,7 @@
         <%# The figures follow the live metal price and the clock, so they refresh on their own.
             The settings form stays outside the frames so typing is never replaced. %>
         <%= turbo_frame_tag "zakat_summary", class: "block", data: { controller: "polling", polling_url_value: zakat_path, polling_interval_value: 60_000 } do %>
-          <div class="grid grid-cols-1 @2xl:grid-cols-3 gap-4">
-            <%# Year %>
-            <%= render DS::Card.new(class: "gap-4", data: tour.("days")) do %>
-              <div class="flex items-center justify-between gap-2">
-                <%= render "zakat/heading", icon: "calendar-clock", title: t(".days_title") %>
-                <% if cycle&.due? %>
-                  <%= render DS::Pill.new(label: t(".status_due"), tone: :red) %>
-                <% elsif cycle %>
-                  <%= render DS::Pill.new(label: t(".status_running"), tone: :green) %>
-                <% else %>
-                  <%= render DS::Pill.new(label: t(".status_not_started"), tone: :neutral) %>
-                <% end %>
-              </div>
-              <div class="flex items-center gap-4">
-                <% if cycle&.due? %>
-                  <%= render DS::ProgressRing.new(percent: 100, size: 88, stroke_width: 8, tone: :destructive, label: t(".year_progress")) %>
-                  <div>
-                    <p class="text-2xl font-semibold text-primary"><%= t(".zakat_is_due") %></p>
-                    <p class="text-sm text-secondary"><%= t(".year_ended", date: format_date(cycle.ends_on)) %></p>
-                  </div>
-                <% elsif cycle %>
-                  <%= render DS::ProgressRing.new(percent: cycle.percent_elapsed, size: 88, stroke_width: 8, tone: :success, label: t(".year_progress")) %>
-                  <div>
-                    <p class="text-3xl font-semibold text-primary tabular-nums"><%= cycle.days_left %></p>
-                    <p class="text-sm text-secondary"><%= t(".days_unit", count: cycle.days_left) %></p>
-                  </div>
-                <% else %>
-                  <%= render DS::ProgressRing.new(percent: 0, size: 88, stroke_width: 8, tone: :neutral, label: t(".year_progress")) %>
-                  <div>
-                    <p class="text-lg font-medium text-primary"><%= t(".no_timer") %></p>
-                    <p class="text-sm text-secondary"><%= t(".timer_starts_at_nisab") %></p>
-                  </div>
-                <% end %>
-              </div>
-              <% if cycle %>
-                <dl class="space-y-2">
-                  <%= render DS::DetailRow.new(label: t(".started"), value: format_date(cycle.started_on), align: :center) %>
-                  <%= render DS::DetailRow.new(label: t(".ends"), value: format_date(cycle.ends_on), align: :center) %>
-                </dl>
-              <% end %>
-              <p class="text-xs text-secondary"><%= render "zakat/why_link", item: "year", text: t(".why_year") %></p>
-            <% end %>
-
-            <%# Nisab progress %>
-            <%= render DS::Card.new(class: "gap-4", data: tour.("nisab")) do %>
-              <div class="flex items-center justify-between gap-2">
-                <%= render "zakat/heading", icon: "scale", title: t(".nisab_title") %>
-                <% if nisab %>
-                  <%= render DS::Pill.new(label: calc.nisab_reached? ? t(".nisab_reached") : t(".nisab_not_reached"), tone: calc.nisab_reached? ? :green : :neutral) %>
-                <% end %>
-              </div>
-              <% if nisab %>
-                <div class="flex items-center gap-4">
-                  <%= render DS::ProgressRing.new(percent: [ insights.nisab_percent, 100 ].min, size: 88, stroke_width: 8, tone: calc.nisab_reached? ? :success : :warning, label: t(".nisab_progress")) %>
-                  <div class="min-w-0">
-                    <p class="text-2xl font-semibold text-primary privacy-sensitive truncate"><%= money.(calc.net_wealth) %></p>
-                    <p class="text-sm text-secondary privacy-sensitive"><%= t(".of_nisab", amount: money.(nisab)) %></p>
-                  </div>
-                </div>
-                <p class="text-xs text-secondary"><%= render "zakat/why_link", item: "net_wealth", text: t(".why_nisab") %></p>
-              <% else %>
-                <%= render DS::Alert.new(message: t(".price_unavailable"), variant: :warning) %>
-              <% end %>
-            <% end %>
-
-            <%# To pay %>
-            <%= render DS::Card.new(class: "gap-4", data: tour.("amount")) do %>
-              <div class="flex items-center justify-between gap-2">
-                <%= render "zakat/heading", icon: "hand-coins", title: t(".amount_title") %>
-                <%= render DS::Pill.new(label: rate_label, tone: :gray) %>
-              </div>
-              <p class="text-3xl font-semibold text-primary privacy-sensitive"><%= money.(@remaining_due, precision: 2) %></p>
-              <% if @tracker.credit.positive? %>
-                <p class="text-sm text-secondary privacy-sensitive"><%= t(".credit", amount: money.(@tracker.credit, precision: 2)) %></p>
-              <% end %>
-              <% if @due_years.size > 1 %>
-                <dl class="space-y-2">
-                  <% @due_years.each do |year, amount| %>
-                    <%= render DS::DetailRow.new(label: t(".year_ending", date: format_date(year.ends_on)), value: money.(amount, precision: 2), value_class: "whitespace-nowrap privacy-sensitive") %>
-                  <% end %>
-                </dl>
-              <% end %>
-              <% if @expected_amount.positive? %>
-                <p class="text-sm text-secondary privacy-sensitive"><%= t(".expected", amount: money.(@expected_amount, precision: 2)) %></p>
-              <% end %>
-              <% animals = @herds.sum { |card| card.owed.sum(&:last) } %>
-              <% kg = calc.harvests.select(&:owed?).sum(&:due_kg) %>
-              <% if animals.positive? || kg.positive? %>
-                <div class="flex flex-wrap gap-2">
-                  <% if animals.positive? %>
-                    <%= link_to zakat_path(tab: "animals"), class: "rounded-sm focus-ring", data: { turbo_frame: "_top" } do %>
-                      <%= render DS::Pill.new(label: t(".animals_due", count: animals), tone: :amber, marker: false, icon: "paw-print") %>
-                    <% end %>
-                  <% end %>
-                  <% if kg.positive? %>
-                    <%= render DS::Pill.new(label: t(".crop_kg", kg: zakat_kilos(kg)), tone: :amber, marker: false, icon: "wheat") %>
-                  <% end %>
-                </div>
-              <% end %>
-              <% if @payable.positive? %>
-                <% if @mixed_payment %>
-                  <p class="text-sm text-secondary privacy-sensitive"><%= t(".includes_early", amount: format_money(Money.new(@payable, currency))) %></p>
-                <% end %>
-                <%= render DS::Link.new(
-                      text: t(@early_only ? ".donate_early" : ".donate"),
-                      icon: "hand-heart",
-                      href: donation_zakat_path,
-                      variant: :primary,
-                      frame: :modal,
-                      full_width: true
-                    ) %>
-                <p class="text-xs text-secondary"><%= t(".donate_hint") %></p>
-                <% if Current.user.zakat_planning_enabled? %>
-                  <%= render DS::Link.new(text: t(".pay_in_parts"), href: zakat_path(tab: "payments"), variant: :outline, full_width: true, data: { turbo_frame: "_top" }) %>
-                <% end %>
-              <% elsif @early_payment_on %>
-                <%= render DS::Alert.new(message: t(".early_payment_on", date: format_date(@early_payment_on)), variant: :info) %>
-              <% end %>
-            <% end %>
-          </div>
+          <%= render "zakat/summary", calc: calc, tracker: @tracker, cycle: cycle, insights: insights, tour: tour %>
 
           <% if calc.rules.separate_receipts? && cycles.size > 1 %>
             <div class="mt-4">
@@ -243,7 +124,7 @@
                       <span class="text-secondary">
                         <%= step[:key] == :total_wealth ? t(".steps.total_wealth") : render("zakat/why_link", item: step[:key], text: t(".steps.#{step[:key]}")) %>
                       </span>
-                      <span class="font-medium text-primary privacy-sensitive"><%= money.(step[:amount]) %></span>
+                      <span class="font-medium text-primary privacy-sensitive"><%= format_money(Money.new(step[:amount], currency)) %></span>
                     </div>
                     <div class="h-1.5 w-full rounded-sm bg-surface-inset">
                       <div class="h-1.5 rounded-sm" style="width: <%= step[:percent] %>%; background-color: <%= step[:color] %>;"></div>
@@ -257,7 +138,7 @@
             <%= render DS::Card.new(class: "gap-4", data: tour.("due")) do %>
               <%= render "zakat/heading", icon: "coins", title: t(".due_title") %>
               <div class="space-y-3">
-                <%= render "zakat/due_row", icon: "banknote", label: t(".money_due", rate: rate_label), value: money.(@remaining_due, precision: 2), why: "money_due" %>
+                <%= render "zakat/due_row", icon: "banknote", label: t(".money_due", rate: rate_label), value: format_money(Money.new(@remaining_due, currency)), why: "money_due" %>
                 <% @herds.each do |herd| %>
                   <%= render "zakat/due_row", icon: "paw-print",
                       label: t(".herd_label", name: herd.name, category: t("zakat.categories.#{herd.category}"), count: herd.count),

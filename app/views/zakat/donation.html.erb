@@ -18,28 +18,7 @@
           </dl>
         <% end %>
       <% end %>
-      <div class="rounded-lg bg-container-inset p-4 space-y-3">
-        <dl class="space-y-2 tabular-nums" data-testid="zakat-payment-breakdown">
-          <%= render DS::DetailRow.new(label: t(".completed"), value: format_money(Money.new(@review.completed, @currency)), value_class: "privacy-sensitive") %>
-          <% if @review.early.positive? %>
-            <%= render DS::DetailRow.new(label: t(".early"), value: format_money(Money.new(@review.early, @currency)), value_class: "privacy-sensitive") %>
-          <% end %>
-          <% if @review.credit.positive? %>
-            <%= render DS::DetailRow.new(label: t(".credit"), value: format_money(Money.new(-@review.credit, @currency)), value_class: "privacy-sensitive") %>
-          <% end %>
-          <div class="flex flex-wrap items-baseline justify-between gap-2 border-t border-primary pt-3 text-primary font-semibold">
-            <dt class="text-sm"><%= t(".amount") %></dt>
-            <dd class="text-xl privacy-sensitive"><%= format_money(Money.new(@review.remaining, @currency)) %></dd>
-          </div>
-        </dl>
-        <p class="text-xs text-secondary privacy-sensitive">
-          <% if @mixed_payment %>
-            <%= t(".confirm_mixed", due: format_money(Money.new(@remaining_due, @currency)), early: format_money(Money.new(@review.early, @currency))) %>
-          <% else %>
-            <%= t(@early_only ? ".confirm_early" : ".confirm_due") %>
-          <% end %>
-        </p>
-      </div>
+      <%= render "zakat/payment_breakdown", review: @review, missing: @missing_currencies %>
 
       <div>
         <%= label_tag :recipient, t(".recipient"), class: "text-sm font-medium text-primary block mb-1" %>

@@ -34,6 +34,7 @@
                     value: Current.user.zakat_animal_prices[animal], min: 0, step: "any" %>
             <% end %>
             <p class="text-xs text-secondary"><%= t(".value_hint") %></p>
+            <%= render DS::Alert.new(message: t("zakat.animals.record_only"), variant: :info) %>
           </div>
         <% end %>
         <%= render "zakat/recipient_fields", form: form %>
