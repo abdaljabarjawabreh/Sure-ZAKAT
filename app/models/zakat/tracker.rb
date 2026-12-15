@@ -183,21 +183,21 @@ class Zakat::Tracker
 
     def evaluate
       today = Date.current
-      last = @user.zakat_evaluated_on
+      last = @user.zakat_tracking.evaluated_on
       resume_from = [ last || today - calculator.hawl_days, today ].min
-      tracked_from = @user.zakat_tracked_from || [ @user.zakat_cycles.minimum(:started_on), resume_from ].compact.min
+      tracked_from = @user.zakat_tracking.tracked_from || [ @user.zakat_cycles.minimum(:started_on), resume_from ].compact.min
       if (floor = judged_from)
         @user.zakat_cycles.where.not(status: "paid").where(started_on: ...floor).destroy_all
         resume_from = [ resume_from, floor ].max
         tracked_from = [ tracked_from, floor ].max
       end
-      rebuild = last.present? && @user.zakat_history_fingerprint.present? &&
-        @user.zakat_history_fingerprint != fingerprint(before: last)
+      rebuild = last.present? && @user.zakat_tracking.history_fingerprint.present? &&
+        @user.zakat_tracking.history_fingerprint != fingerprint(before: last)
 
       from = rebuild ? tracked_from : resume_from
       replay(from, today, rebuild: rebuild)
 
-      @user.update_zakat_tracking(
+      @user.zakat_tracking.update_tracking(
         evaluated_on: today, tracked_from: tracked_from,
         fingerprint: fingerprint(before: today)
       )
@@ -212,8 +212,8 @@ class Zakat::Tracker
     # so are typed prices, which say what a metal is worth now.
     def fingerprint(before:)
       choices = [
-        @user.zakat_madhhab, @user.zakat_nisab_basis, @user.zakat_gold_nisab_grams,
-        @user.zakat_debt_mode, @user.zakat_include_interest?, @user.zakat_crypto_status, judged_from
+        @user.zakat_settings.madhhab, @user.zakat_settings.nisab_basis, @user.zakat_settings.gold_nisab_grams,
+        @user.zakat_settings.debt_mode, @user.zakat_settings.include_interest?, @user.zakat_settings.crypto_status, judged_from
       ]
 
       "#{choices.join(",")}|#{Zakat::WealthHistory.fingerprint(calculator, before: before)}|#{entered_fingerprint(before)}"
@@ -276,7 +276,7 @@ class Zakat::Tracker
 
       kept = @user.zakat_cycles.where(status: %w[due paid]).pluck(:started_on)
       removed = were_due.reject { |started_on, _| kept.include?(started_on) }.map { |_, ends_on| ends_on }
-      @user.add_zakat_removed_years(removed) if removed.any?
+      @user.zakat_tracking.add_removed_years(removed) if removed.any?
     end
 
     def judge(cycles, history, date, paid, nisab)
@@ -399,7 +399,7 @@ class Zakat::Tracker
     def start_cycle(date, lot_net: nil)
       calendar, ends_on = @began_with&.fetch(date, nil) || [ calculator.calendar, calculator.year_end(date) ]
 
-      attributes = { started_on: date, ends_on: ends_on, calendar: calendar, madhhab: @user.zakat_madhhab, status: "active", lot_net: lot_net }
+      attributes = { started_on: date, ends_on: ends_on, calendar: calendar, madhhab: @user.zakat_settings.madhhab, status: "active", lot_net: lot_net }
       cycle = @reusable&.fetch(date, nil)&.shift
       return @user.zakat_cycles.create!(attributes) unless cycle
 

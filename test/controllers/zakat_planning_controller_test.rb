@@ -8,9 +8,9 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     @family = @user.family
     @family.accounts.destroy_all
     @user.zakat_cycles.destroy_all
-    @user.update_zakat_preferences(enabled: true, madhhab: "hanafi", nisab_basis: "silver", silver_price_override: "1")
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: "hanafi", nisab_basis: "silver", silver_price_override: "1")
     @cash = account("Cash", 10_000, Depository.new)
-    @user.update_zakat_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
+    @user.zakat_settings.update_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
   end
 
   test "every tab renders with everything in use" do
@@ -20,7 +20,7 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     @user.zakat_payments.create!(status: "planned", amount: 5, currency: "USD", planned_on: Date.current + 3, recipient: "Charity")
     Zakat::Fitr.new(@user).pay!("self")
 
-    ZakatController::TABS.each do |tab|
+    Zakat::Overview::TABS.each do |tab|
       get zakat_path(tab: tab)
       assert_response :success
     end
@@ -30,7 +30,7 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "nothing here works while Zakat is off" do
-    @user.update_zakat_preferences(enabled: false)
+    @user.zakat_settings.update_preferences(enabled: false)
     [ why_zakat_path(item: "cash"), calendar_zakat_path, new_zakat_payment_path, new_zakat_dependant_path ].each do |path|
       get path
       assert_redirected_to settings_preferences_path
@@ -232,7 +232,7 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "Fitr requires the reviewed people and removes only the historical share" do
-    @user.update_zakat_preferences(fitr_staple: "wheat", fitr_price_per_kg: "8")
+    @user.zakat_settings.update_preferences(fitr_staple: "wheat", fitr_price_per_kg: "8")
     child = @user.zakat_dependants.create!(name: "Sara", relation: "child")
     get record_zakat_path(kind: "fitr", key: "all")
     stale = token
@@ -250,7 +250,7 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_no_difference "Entry.count" do
       post zakat_fitr_payments_path, params: params
     end
-    @user.reload.update_zakat_preferences(fitr_price_per_kg: "12")
+    @user.reload.zakat_settings.update_preferences(fitr_price_per_kg: "12")
     get zakat_fitr_payment_path("self")
     assert_select "input[value=correct]"
     delete zakat_fitr_payment_path("self"), params: { choice: "correct", undo_token: token("undo_token") }
@@ -324,7 +324,7 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
 
     patch zakat_path(tab: "animals"), params: { zakat: { animal_prices: { sheep: "1,5" } } }
     assert flash[:alert].present?
-    assert_equal 150, @user.reload.zakat_animal_prices["sheep"]
+    assert_equal 150, @user.reload.zakat_settings.animal_prices["sheep"]
   end
 
   test "the Pay Zakat button opens its dialog" do
@@ -332,6 +332,13 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[data-turbo-frame=modal][href=?]", donation_zakat_path
     get donation_zakat_path
     assert_response :success
+  end
+
+  test "giving accounts to a person works the years out again straight away" do
+    Zakat::Refresh.expects(:call).with { |user| user.id == @user.id }.once
+
+    post zakat_dependants_path, params: { zakat_dependant: { name: "Sara", relation: "spouse", account_ids: [ @cash.id ] } }
+    assert_redirected_to zakat_path(tab: "family")
   end
 
   test "adds, edits and removes a person" do
@@ -412,10 +419,10 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     patch zakat_path(tab: "family"), params: { zakat: { reminders: "0", shared_with_family: "1", fitr_staple: "dates", fitr_price_per_kg: "3.5" } }
     assert_redirected_to zakat_path(tab: "family")
     @user.reload
-    assert_not @user.zakat_reminders_enabled?
-    assert @user.zakat_shared_with_family?
-    assert_equal "dates", @user.zakat_fitr_staple
-    assert_equal BigDecimal("3.5"), @user.zakat_fitr_price_per_kg
+    assert_not @user.zakat_settings.reminders_enabled?
+    assert @user.zakat_settings.shared_with_family?
+    assert_equal "dates", @user.zakat_settings.fitr_staple
+    assert_equal BigDecimal("3.5"), @user.zakat_settings.fitr_price_per_kg
   end
 
   test "the second form of 200 camels can be chosen and given" do

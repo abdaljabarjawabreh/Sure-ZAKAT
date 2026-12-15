@@ -22,11 +22,11 @@ class Zakat::Fitr
     @today = today
   end
 
-  def rules = @rules ||= Zakat::Rules.for(@user.zakat_madhhab)
+  def rules = @rules ||= Zakat::Rules.for(@user.zakat_settings.madhhab)
 
   def currency = @user.family.currency
 
-  def staple = @user.zakat_fitr_staple
+  def staple = @user.zakat_settings.fitr_staple
 
   def kilos_each = rules.hanafi? ? HANAFI_KILOS.fetch(staple, HANAFI_SA) : SA
 
@@ -46,7 +46,7 @@ class Zakat::Fitr
 
   # nil unless the school accepts money and a price per kilo was given.
   def value_each
-    price = @user.zakat_fitr_price_per_kg
+    price = @user.zakat_settings.fitr_price_per_kg
     Zakat.round_down(kilos_each * price, currency) if price && rules.pay_by_value?
   end
 

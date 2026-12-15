@@ -18,7 +18,7 @@ module ZakatEnabled
   class_methods do
     # Pages of an experimental part do not exist while it is switched off.
     def require_zakat_flag(flag, **options)
-      before_action(**options) { head :not_found if Current.user.zakat_enabled? && !Current.user.public_send(:"zakat_#{flag}_enabled?") }
+      before_action(**options) { head :not_found if Current.user.zakat_settings.enabled? && !Current.user.zakat_settings.flag_enabled?(flag) }
     end
   end
 
@@ -34,7 +34,7 @@ module ZakatEnabled
     end
 
     def require_zakat_enabled!
-      redirect_to settings_preferences_path unless Current.user.zakat_enabled?
+      redirect_to settings_preferences_path unless Current.user.zakat_settings.enabled?
     end
 
     # Every payment is recorded the same way as "Pay Zakat": who it went to, and where it was paid from

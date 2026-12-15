@@ -117,6 +117,13 @@ weekly_cleanup:
   queue: "scheduled"
   description: "Opens a proactive weekly cleanup chat for each admin of preview-enabled families"
 
+refresh_zakat:
+  cron: "5 6 * * *" # daily at 6:05 AM UTC, before the Zakat reminders
+  class: "Zakat::RefreshJob"
+  active_job: true
+  queue: "scheduled"
+  description: "Works out the Zakat years again for everyone with Zakat on, so a year that completes overnight shows as due"
+
 send_zakat_reminders:
   cron: "15 6 * * *" # daily at 6:15 AM UTC
   class: "ZakatRemindersJob"

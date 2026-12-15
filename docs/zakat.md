@@ -157,7 +157,7 @@ Businesses, a minor's or ward's money, joint ownership shares, collecting a Hana
 | Limitation | Planned fix |
 | --- | --- |
 | A replay matches a recorded payment to the year with the same start date; if that date moved, it closes the oldest due year instead | Store on the payment the id of the year it closed |
-| Opening the Zakat page (a GET) writes to the database, replays years and calls the price service (Z15) | `Zakat::RefreshJob`, enqueued after account sync, entry changes and Zakat settings changes, and daily so that years still end; the page reads stored results and shows "updated <time>", and runs the refresh inline once when nothing is stored |
+| The page shows the years as `Zakat::RefreshJob` last worked them out (after an account sync, a stock's purpose being saved, and once a day), and does not say when that was | Show when the figures were last worked out |
 | A debt against a harvest is not measured: any debt owed raises "needs a scholar" | Ask which debts relate to the harvest |
 | Crops entered before the harvest date was asked for take the day they were entered | The user corrects the date |
 | Animals entered before grazing was asked are not counted until the user answers (the card says "needs a scholar") | The user answers once per entry |

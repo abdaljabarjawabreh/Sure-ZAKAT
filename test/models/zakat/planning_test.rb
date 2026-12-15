@@ -10,8 +10,8 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
     @family = @user.family
     @family.accounts.destroy_all
     @user.zakat_cycles.destroy_all
-    @user.update_zakat_preferences(enabled: true, madhhab: "hanafi", nisab_basis: "silver", silver_price_override: "1")
-    @user.update_zakat_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: "hanafi", nisab_basis: "silver", silver_price_override: "1")
+    @user.zakat_settings.update_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
   end
 
   # --- Payments -------------------------------------------------------------
@@ -40,14 +40,14 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
   end
 
   test "an advance payment is refused too early or below the nisab" do
-    @user.update_zakat_preferences(madhhab: "maliki")
+    @user.zakat_settings.update_preferences(madhhab: "maliki")
     account = cash(10_000)
     tracker.refresh!
     form = form(amount: 50)
     assert_not form.save
     assert_includes form.errors.full_messages.to_sentence, "30 days"
 
-    @user.update_zakat_preferences(madhhab: "hanafi")
+    @user.zakat_settings.update_preferences(madhhab: "hanafi")
     account.update!(balance: 10)
     form = form(amount: 50)
     assert_not form.save
@@ -122,7 +122,7 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
   end
 
   test "a school that limits early payment limits it for animals too" do
-    @user.update_zakat_preferences(madhhab: "maliki")
+    @user.zakat_settings.update_preferences(madhhab: "maliki")
     herd("sheep", 40, since: Date.current - 100)
     assert_empty herds.sole.payable
   end
@@ -139,7 +139,7 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
     account.accountable.update!(zakat_quantity: 20)
     assert herds.sole.year, "a dip does not matter in the Hanafi school"
 
-    @user.update_zakat_preferences(madhhab: "shafii")
+    @user.zakat_settings.update_preferences(madhhab: "shafii")
     assert_nil herds.sole.year
   end
 
@@ -147,18 +147,18 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
     herd("sheep", 130, since: Date.current - 400)
     year = herds.sole.payable_year
     herd_tracker = -> { Zakat::HerdTracker.new(@user) }
-    @user.update_zakat_preferences(animal_prices: { "sheep" => "150", "dragon" => "9" })
-    assert_equal({ "sheep" => 150 }, @user.zakat_animal_prices)
+    @user.zakat_settings.update_preferences(animal_prices: { "sheep" => "150", "dragon" => "9" })
+    assert_equal({ "sheep" => 150 }, @user.zakat_settings.animal_prices)
     assert_nil herd_tracker.call.value_of(year.remaining)
     assert_nil give(year, { "sheep" => 1 }, paid_value: 150).paid_value
 
-    @user.update_zakat_preferences(animals_by_value: true)
+    @user.zakat_settings.update_preferences(animals_by_value: true)
     assert_equal 150, herd_tracker.call.value_of(year.reload.remaining)
     assert_nil herd_tracker.call.value_of([ [ "hiqqa", 1 ] ]), "no price entered"
     assert_equal 150, give(year, { "sheep" => 1 }, paid_value: 150).paid_value
 
-    @user.update_zakat_preferences(animal_prices: { "sheep" => "" })
-    assert_empty @user.zakat_animal_prices
+    @user.zakat_settings.update_preferences(animal_prices: { "sheep" => "" })
+    assert_empty @user.zakat_settings.animal_prices
   end
 
   # --- Family ---------------------------------------------------------------
@@ -182,7 +182,8 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
     assert child.exempt?
     assert people.list.last.exempt
 
-    @user.update_zakat_preferences(madhhab: "shafii")
+    @user.zakat_settings.update_preferences(madhhab: "shafii")
+    Zakat::Refresh.call(User.find(@user.id))
     child = ZakatDependant.find(child.id)
     assert_not child.exempt?
     assert_equal 250, Zakat::People.new(User.find(@user.id), tracker: Zakat::Tracker.new(User.find(@user.id))).total_expected
@@ -199,10 +200,10 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
 
   test "another member's Zakat shows only once they share it" do
     member = users(:family_member)
-    member.update_zakat_preferences(enabled: true, madhhab: "hanafi")
+    member.zakat_settings.update_preferences(enabled: true, madhhab: "hanafi")
     assert_equal 1, people.list.size
 
-    member.update_zakat_preferences(shared_with_family: true)
+    member.zakat_settings.update_preferences(shared_with_family: true)
     assert_equal %w[self member], people.list.map(&:relation)
   end
 
@@ -220,14 +221,14 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
     dependant("Omar", "child")
     dependant("Elsewhere", "other", pays_fitr: false)
 
-    @user.update_zakat_preferences(fitr_staple: "wheat", fitr_price_per_kg: "2")
+    @user.zakat_settings.update_preferences(fitr_staple: "wheat", fitr_price_per_kg: "2")
     assert_equal BigDecimal("3.25"), fitr.total_kilos
     assert_equal BigDecimal("3.25"), fitr.value_each
 
-    @user.update_zakat_preferences(fitr_staple: "dates")
+    @user.zakat_settings.update_preferences(fitr_staple: "dates")
     assert_equal BigDecimal("3.25"), fitr.kilos_each
 
-    @user.update_zakat_preferences(madhhab: "shafii")
+    @user.zakat_settings.update_preferences(madhhab: "shafii")
     assert_equal 3, fitr.kilos_each
     assert_nil fitr.value_each, "food only outside the Hanafi school"
   end
@@ -278,7 +279,7 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
     assert_equal :below_at_end, scenario(spend: "9900").result.outcome
     assert_equal :breaks, scenario(spend: "10000").result.outcome
 
-    @user.update_zakat_preferences(madhhab: "shafii")
+    @user.zakat_settings.update_preferences(madhhab: "shafii")
     tracker.refresh!
     result = scenario(spend: "9900").result
     assert_equal :breaks, result.outcome
@@ -338,7 +339,7 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
     # Midday UTC is the same date in every family time zone; near midnight the
     # test's date and the family's could differ by a day.
     travel_to Time.utc(2026, 6, 10, 12)
-    @user.update_zakat_preferences(reminders: true)
+    @user.zakat_settings.update_preferences(reminders: true)
     form(amount: 50, status: "planned", date: Date.current + 31).save
     assert_emails_sent 0
     travel 1.day
@@ -350,20 +351,20 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
   end
 
   test "no reminders once they are turned off" do
-    @user.update_zakat_preferences(reminders: false)
+    @user.zakat_settings.update_preferences(reminders: false)
     form(amount: 50, status: "planned", date: Date.current + 5).save
     assert_emails_sent 0
   end
 
   test "reminders are off until turned on, also for an old preference" do
     @user.update!(preferences: @user.preferences.merge("zakat_reminders" => true))
-    assert_not @user.zakat_reminders_enabled?
+    assert_not @user.zakat_settings.reminders_enabled?
     form(amount: 50, status: "planned", date: Date.current + 5).save
     assert_emails_sent 0
   end
 
   test "the reminder job does nothing without a mail server" do
-    @user.update_zakat_preferences(reminders: true)
+    @user.zakat_settings.update_preferences(reminders: true)
     form(amount: 50, status: "planned", date: Date.current + 5).save
     ActionMailer::Base.stubs(:delivery_method).returns(:smtp)
     ActionMailer::Base.stubs(:smtp_settings).returns({ address: nil })
@@ -374,7 +375,7 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
 
   test "every line has a rule, a source and the wording of every school" do
     [ "hanafi", "maliki", "shafii", "hanbali", nil ].each do |madhhab|
-      @user.update_zakat_preferences(madhhab: madhhab)
+      @user.zakat_settings.update_preferences(madhhab: madhhab)
       Zakat::Explanation::TOPICS.each_key do |key|
         why = Zakat::Explanation.new(@user, key)
         texts = [ why.title, why.rule, why.school_rule, *why.sources.map(&:first) ].compact

@@ -15,7 +15,7 @@ class ZakatRemindersJob < ApplicationJob
     if user_id
       remind(User.find_by(id: user_id))
     else
-      User.where(active: true).where("preferences @> ?", { zakat_enabled: true }.to_json).find_each do |user|
+      User.where(active: true).joins(:zakat_profile).where(zakat_profiles: { enabled: true }).find_each do |user|
         ZakatRemindersJob.perform_later(user_id: user.id)
       end
     end
@@ -25,7 +25,7 @@ class ZakatRemindersJob < ApplicationJob
 
   private
     def remind(user)
-      return unless user&.active? && user.zakat_enabled? && user.zakat_reminders_enabled?
+      return unless user&.active? && user.zakat_settings.enabled? && user.zakat_settings.reminders_enabled?
 
       Time.use_zone(user.family.resolved_time_zone) do
         I18n.with_locale(user.family.locale.presence || I18n.default_locale) do

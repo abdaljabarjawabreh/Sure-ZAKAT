@@ -27,6 +27,7 @@ class User < ApplicationRecord
   belongs_to :default_account, class_name: "Account", optional: true
   has_many :sessions, dependent: :destroy
   has_many :chats, dependent: :destroy
+  has_one :zakat_profile, dependent: :destroy
   # Deleted with their records by the database: removing one with records is refused otherwise.
   has_many :zakat_dependants, dependent: :delete_all
   # The user's own; those of a dependant are reached through the dependant.
@@ -783,180 +784,18 @@ class User < ApplicationRecord
     with_locked_preferences { |prefs| prefs["show_balance_updates"] = shown }
   end
 
-  # Zakat management is off until turned on in Settings > Preferences, which
-  # is also where the madhhab whose rules apply is chosen.
-  def zakat_enabled?
-    preferences&.dig("zakat_enabled") == true
+  # Zakat settings and tracking live in ZakatProfile. A user without a row reads the
+  # defaults from an unsaved one; it is written the first time a setting is saved.
+  def zakat_settings
+    zakat_profile || build_zakat_profile
   end
 
-  def zakat_madhhab
-    preferences&.dig("zakat_madhhab").presence_in(Zakat::MADHHABS)
-  end
-
-  # The Zakat page tour opens by itself until it has been shown once; the
-  # help button replays it at any time.
-  def zakat_tour_seen?
-    preferences&.dig("zakat_tour_seen") == true
-  end
-
-  def mark_zakat_tour_seen!
-    with_locked_preferences { |prefs| prefs["zakat_tour_seen"] = true }
-  end
-
-  def zakat_calendar
-    preferences&.dig("zakat_calendar").presence_in(Zakat::CALENDARS) || "hijri"
-  end
-
-  def zakat_nisab_basis
-    preferences&.dig("zakat_nisab_basis").presence_in(Zakat::NISAB_BASES) || "lowest"
-  end
-
-  # Grams of gold in the nisab for the schools that do not count it in their own weights.
-  def zakat_gold_nisab_grams
-    preferences&.dig("zakat_gold_nisab_grams").to_i.then { |g| Zakat::GOLD_NISAB_OPTIONS.include?(g) ? g : Zakat::GOLD_NISAB_OPTIONS.first }
-  end
-
-  def zakat_debt_mode
-    preferences&.dig("zakat_debt_mode").presence_in(Zakat::DEBT_MODES) || "due_within_hawl_only"
-  end
-
-  # Interest earned is forbidden money, so it stays out of the base unless this is on.
-  def zakat_include_interest?
-    preferences&.dig("zakat_include_interest") == true
-  end
-
-  def zakat_crypto_status
-    preferences&.dig("zakat_crypto_status").presence_in(Zakat::CRYPTO_STATUSES) || "needs_scholar"
-  end
-
-  # A price per gram (family currency) the user typed in, used in place of the
-  # live price.
-  def zakat_metal_price_override(metal)
-    value = preferences&.dig("zakat_#{metal}_price_override")
-    value.present? && value.to_d.positive? ? value.to_d : nil
-  end
+  # Where judging this user's own wealth has reached (a dependant keeps its own).
+  def zakat_tracking = zakat_settings
 
   # The accounts judged as the user's own: not those given to a dependant.
   def zakat_accounts
     family.accounts.where(owner_id: id, zakat_dependant_id: nil)
-  end
-
-  # zakat_family_enabled?, zakat_reminders_enabled? and the rest of Zakat::FLAGS.
-  # Reminders are emails 30 and 7 days before a Zakat date.
-  Zakat::FLAGS.each do |flag|
-    define_method(:"zakat_#{flag}_enabled?") { preferences&.dig("zakat_#{flag}_enabled") == true }
-  end
-
-  # Whether the value of the animals owed may be given in money instead.
-  def zakat_animals_by_value?
-    preferences&.dig("zakat_animals_by_value") == true
-  end
-
-  # What one of each animal costs in the family currency, as typed: { "sheep" => 200 }.
-  def zakat_animal_prices
-    (preferences&.dig("zakat_animal_prices") || {}).transform_values(&:to_d)
-  end
-
-  # Whether the other members of the family may see this person's Zakat totals.
-  def zakat_shared_with_family?
-    preferences&.dig("zakat_shared_with_family") == true
-  end
-
-  def zakat_fitr_staple
-    preferences&.dig("zakat_fitr_staple").presence_in(Zakat::Fitr::STAPLES) || Zakat::Fitr::STAPLES.first
-  end
-
-  # Price of a kilo of the staple in the family currency; nil when not given.
-  def zakat_fitr_price_per_kg
-    value = preferences&.dig("zakat_fitr_price_per_kg").to_s.to_d
-    value if value.positive?
-  end
-
-  # Tracking resumes from here, so each day's wealth is only judged once.
-  def zakat_evaluated_on
-    Date.iso8601(preferences&.dig("zakat_evaluated_on").to_s)
-  rescue Date::Error
-    nil
-  end
-
-  # The first day ever judged; a replay of the past starts here.
-  def zakat_tracked_from
-    Date.iso8601(preferences&.dig("zakat_tracked_from").to_s)
-  rescue Date::Error
-    nil
-  end
-
-  # What the daily records looked like when they were last judged.
-  def zakat_history_fingerprint
-    preferences&.dig("zakat_history_fingerprint")
-  end
-
-  def update_zakat_tracking(evaluated_on:, tracked_from:, fingerprint:)
-    with_locked_preferences do |prefs|
-      prefs["zakat_evaluated_on"] = evaluated_on.iso8601
-      prefs["zakat_tracked_from"] = tracked_from.iso8601
-      prefs["zakat_history_fingerprint"] = fingerprint
-    end
-  end
-
-  # End dates of years a recalculation removed that the user has not been
-  # told about yet.
-  def add_zakat_removed_years(dates)
-    with_locked_preferences do |prefs|
-      prefs["zakat_removed_years"] = (Array(prefs["zakat_removed_years"]) + dates.map(&:iso8601)).uniq.sort
-    end
-  end
-
-  # Returns those dates and forgets them.
-  def take_zakat_removed_years
-    return [] if preferences&.dig("zakat_removed_years").blank?
-
-    dates = nil
-    with_locked_preferences { |prefs| dates = Array(prefs.delete("zakat_removed_years")) }
-    dates.map { |date| Date.iso8601(date) }
-  end
-
-  def update_zakat_evaluated_on(date)
-    with_locked_preferences { |prefs| prefs["zakat_evaluated_on"] = date.iso8601 }
-  end
-
-  # @param attrs [Hash] any of :enabled, :madhhab, :calendar, :nisab_basis, :gold_nisab_grams, :debt_mode,
-  #   :include_interest, :crypto_status, :gold_price_override, :silver_price_override, :reminders,
-  #   :shared_with_family, :fitr_staple, :fitr_price_per_kg, :animals_by_value,
-  #   :animal_prices ({ animal => price }; an empty price removes it, others are kept)
-  def update_zakat_preferences(attrs)
-    with_locked_preferences do |prefs|
-      if attrs.key?(:enabled)
-        prefs["zakat_enabled"] = ActiveModel::Type::Boolean.new.cast(attrs[:enabled]) == true
-      end
-      prefs["zakat_madhhab"] = attrs[:madhhab].presence_in(Zakat::MADHHABS) if attrs.key?(:madhhab)
-      prefs["zakat_calendar"] = attrs[:calendar].presence_in(Zakat::CALENDARS) if attrs.key?(:calendar)
-      prefs["zakat_nisab_basis"] = attrs[:nisab_basis].presence_in(Zakat::NISAB_BASES) if attrs.key?(:nisab_basis)
-      prefs["zakat_gold_nisab_grams"] = attrs[:gold_nisab_grams].to_i if attrs.key?(:gold_nisab_grams) && Zakat::GOLD_NISAB_OPTIONS.include?(attrs[:gold_nisab_grams].to_i)
-      prefs["zakat_debt_mode"] = attrs[:debt_mode].presence_in(Zakat::DEBT_MODES) if attrs.key?(:debt_mode)
-      prefs["zakat_include_interest"] = ActiveModel::Type::Boolean.new.cast(attrs[:include_interest]) == true if attrs.key?(:include_interest)
-      prefs["zakat_crypto_status"] = attrs[:crypto_status].presence_in(Zakat::CRYPTO_STATUSES) if attrs.key?(:crypto_status)
-      prefs["zakat_reminders_enabled"] = ActiveModel::Type::Boolean.new.cast(attrs[:reminders]) == true if attrs.key?(:reminders)
-      Zakat::FLAGS.each do |flag|
-        key = :"#{flag}_enabled"
-        prefs["zakat_#{key}"] = ActiveModel::Type::Boolean.new.cast(attrs[key]) == true if attrs.key?(key)
-      end
-      prefs["zakat_shared_with_family"] = ActiveModel::Type::Boolean.new.cast(attrs[:shared_with_family]) == true if attrs.key?(:shared_with_family)
-      prefs["zakat_fitr_staple"] = attrs[:fitr_staple].presence_in(Zakat::Fitr::STAPLES) if attrs.key?(:fitr_staple)
-      prefs["zakat_fitr_price_per_kg"] = attrs[:fitr_price_per_kg].to_s.to_d.then { |price| price.positive? ? price.to_s : nil } if attrs.key?(:fitr_price_per_kg)
-      prefs["zakat_animals_by_value"] = ActiveModel::Type::Boolean.new.cast(attrs[:animals_by_value]) == true if attrs.key?(:animals_by_value)
-      if attrs.key?(:animal_prices)
-        typed = attrs[:animal_prices].to_h.stringify_keys.slice(*Zakat::ANIMALS_OWED).transform_values { |price| price.to_s.to_d }
-        prefs["zakat_animal_prices"] = (prefs["zakat_animal_prices"] || {}).merge(typed.transform_values(&:to_s)).select { |_, price| price.to_d.positive? }
-      end
-      %w[gold silver].each do |metal|
-        key = :"#{metal}_price_override"
-        next unless attrs.key?(key)
-
-        value = attrs[key].to_s.to_d
-        prefs["zakat_#{metal}_price_override"] = value.positive? ? value.to_s : nil
-      end
-    end
   end
 
   MANUAL_ACCOUNT_ORDER_LIMIT = 500

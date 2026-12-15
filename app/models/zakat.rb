@@ -60,6 +60,16 @@ module Zakat
   # Those who may receive Zakat (Quran 9:60).
   RECIPIENT_CATEGORIES = %w[poor needy collectors hearts_reconciled captives debtors in_gods_way traveller].freeze
 
+  # Records a failure that Zakat works around (a missing price, a loan it cannot read) in
+  # the debug log, so support can see why a figure fell back to a default.
+  def self.capture_failure(message, source:, error: nil, family: nil, user: nil, account: nil, **metadata)
+    metadata = { error_class: error.class.name, error_message: error.message, **metadata } if error
+    DebugLogEntry.capture(
+      category: "zakat", level: "warn", message: message, source: source, family: family, user: user, account: account,
+      metadata: metadata
+    )
+  end
+
   # An amount of money rounded down to the smallest unit of its currency.
   def self.round_down(amount, currency)
     amount.to_d.floor(Money::Currency.new(currency).default_precision)

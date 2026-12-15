@@ -3,9 +3,9 @@ require "test_helper"
 class Assistant::Function::SearchZakatWebTest < ActiveSupport::TestCase
   setup do
     @user = users(:family_admin)
-    @user.update_zakat_preferences(enabled: true, madhhab: "hanafi")
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: "hanafi")
     @function = Assistant::Function::SearchZakatWeb.new(@user)
-    @user.update_zakat_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
+    @user.zakat_settings.update_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
   end
 
   test "labels the result as web and tells the user to verify" do

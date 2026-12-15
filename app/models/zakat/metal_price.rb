@@ -15,7 +15,7 @@ class Zakat::MetalPrice
     usd_per_gram = live[:usd_per_ounce].to_d / GRAMS_PER_TROY_OUNCE
     Money.new(usd_per_gram, "USD").exchange_to(currency).amount
   rescue StandardError => e
-    Rails.logger.warn("Zakat metal price failed: #{e.class} - #{e.message}")
+    report_failure(metal, "Gold or silver price could not be converted to #{currency}", e)
     nil
   end
 
@@ -39,15 +39,30 @@ class Zakat::MetalPrice
   def self.remember(metal, usd_per_ounce)
     ZakatMetalPrice.store(metal, usd_per_ounce.to_d / GRAMS_PER_TROY_OUNCE, "USD")
   rescue ActiveRecord::ActiveRecordError => e
-    Rails.logger.warn("Zakat metal price not stored: #{e.class} - #{e.message}")
+    report_failure(metal, "Gold or silver price was fetched but not stored", e)
   end
   private_class_method :remember
 
   def self.fetch(metal)
     response = Faraday.get(format(URL, SYMBOLS.fetch(metal))) { |req| req.options.timeout = 5 }
-    return nil unless response.success?
+    return JSON.parse(response.body)["price"]&.to_f if response.success?
 
-    JSON.parse(response.body)["price"]&.to_f
+    report_failure(metal, "Gold or silver price service answered #{response.status}")
+    nil
+  rescue Faraday::Error, JSON::ParserError => e
+    report_failure(metal, "Gold or silver price could not be fetched", e)
+    nil
   end
   private_class_method :fetch
+
+  # The page asks for the price on every refresh, so a failure that lasts is
+  # logged once every REPORT_EVERY per metal rather than on each request.
+  REPORT_EVERY = 10.minutes
+
+  def self.report_failure(metal, message, error = nil)
+    return unless Rails.cache.write("zakat/metal_price/failure_reported/#{metal}", true, expires_in: REPORT_EVERY, unless_exist: true)
+
+    Zakat.capture_failure(message, error: error, source: "Zakat::MetalPrice", metal: metal, provider: URL)
+  end
+  private_class_method :report_failure
 end

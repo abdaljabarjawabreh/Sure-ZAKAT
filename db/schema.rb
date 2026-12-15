@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3459,6 +3459,40 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_100000) do
     t.index ["zakat_dependant_id"], name: "index_zakat_payments_on_zakat_dependant_id"
   end
 
+  create_table "zakat_profiles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.boolean "enabled", default: false, null: false
+    t.string "madhhab"
+    t.string "calendar", default: "hijri", null: false
+    t.string "nisab_basis", default: "lowest", null: false
+    t.integer "gold_nisab_grams", default: 85, null: false
+    t.string "debt_mode", default: "due_within_hawl_only", null: false
+    t.boolean "include_interest", default: false, null: false
+    t.string "crypto_status", default: "needs_scholar", null: false
+    t.decimal "gold_price_override", precision: 19, scale: 4
+    t.decimal "silver_price_override", precision: 19, scale: 4
+    t.boolean "family_enabled", default: false, null: false
+    t.boolean "livestock_enabled", default: false, null: false
+    t.boolean "crops_enabled", default: false, null: false
+    t.boolean "planning_enabled", default: false, null: false
+    t.boolean "assistant_enabled", default: false, null: false
+    t.boolean "reminders_enabled", default: false, null: false
+    t.boolean "shared_with_family", default: false, null: false
+    t.string "fitr_staple"
+    t.decimal "fitr_price_per_kg", precision: 19, scale: 4
+    t.boolean "animals_by_value", default: false, null: false
+    t.jsonb "animal_prices", default: {}, null: false
+    t.boolean "tour_seen", default: false, null: false
+    t.date "evaluated_on"
+    t.date "tracked_from"
+    t.string "history_fingerprint"
+    t.date "removed_years", default: [], null: false, array: true
+    t.jsonb "scholar_questions", default: [], null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_zakat_profiles_on_user_id", unique: true
+  end
+
   create_table "zakat_reminders", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id", null: false
     t.string "event_key", null: false
@@ -3722,6 +3756,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_100000) do
   add_foreign_key "zakat_payments", "entries", on_delete: :nullify
   add_foreign_key "zakat_payments", "users", on_delete: :cascade
   add_foreign_key "zakat_payments", "zakat_dependants", on_delete: :cascade
+  add_foreign_key "zakat_profiles", "users", on_delete: :cascade
   add_foreign_key "zakat_reminders", "users", on_delete: :cascade
   add_foreign_key "zakat_security_purposes", "accounts", on_delete: :cascade
   add_foreign_key "zakat_security_purposes", "securities", on_delete: :cascade

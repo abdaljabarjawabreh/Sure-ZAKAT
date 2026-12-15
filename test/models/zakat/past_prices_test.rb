@@ -3,7 +3,7 @@ require "test_helper"
 class Zakat::PastPricesTest < ActiveSupport::TestCase
   setup do
     @user = users(:family_admin)
-    @user.update_zakat_preferences(enabled: true, madhhab: "hanafi")
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: "hanafi")
     Zakat::MetalPrice.stubs(:per_gram).returns(100.to_d)
   end
 

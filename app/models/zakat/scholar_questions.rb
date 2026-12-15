@@ -1,9 +1,8 @@
-# A user's questions to a scholar and the answers they wrote down, kept in the user's preferences
-# under "zakat_scholar_questions" (no table of its own).
+# A user's questions to a scholar and the answers they wrote down, kept in the
+# scholar_questions column of their ZakatProfile.
 #
 # An answer is a note for the user. It never changes a Zakat figure: nothing in Zakat::Calculator reads it.
 class Zakat::ScholarQuestions
-  KEY = "zakat_scholar_questions".freeze
   LIMIT = 100
   MAX_TEXT = 4000
 
@@ -28,7 +27,7 @@ class Zakat::ScholarQuestions
     body = body.to_s.strip.first(MAX_TEXT)
     return nil if body.blank? || Zakat::Scholars.find(scholar_id).nil?
 
-    entry = { "id" => SecureRandom.uuid, "scholar_id" => scholar_id.to_s, "madhhab" => @user.zakat_madhhab,
+    entry = { "id" => SecureRandom.uuid, "scholar_id" => scholar_id.to_s, "madhhab" => @user.zakat_settings.madhhab,
               "body" => body, "asked_on" => Date.current.iso8601 }
     write { |list| (list << entry).last(LIMIT) }
     build(entry)
@@ -59,14 +58,14 @@ class Zakat::ScholarQuestions
   private
 
     def raw
-      Array(@user.preferences&.dig(KEY)).select { |h| h.is_a?(Hash) && h["id"].present? }
+      Array(@user.zakat_settings.scholar_questions).select { |h| h.is_a?(Hash) && h["id"].present? }
     end
 
-    # with_locked_preferences is private on User; it re-reads the row under a lock so other keys are kept.
+    # Re-reads the list under the profile's lock, so two requests do not overwrite each other.
     def write
-      @user.send(:with_locked_preferences) do |prefs|
-        list = Array(prefs[KEY]).select { |h| h.is_a?(Hash) }
-        prefs[KEY] = yield(list)
+      @user.zakat_settings.persist do |profile|
+        list = Array(profile.scholar_questions).select { |h| h.is_a?(Hash) }
+        profile.scholar_questions = yield(list)
       end
     end
 

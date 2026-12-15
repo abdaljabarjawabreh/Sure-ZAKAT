@@ -192,7 +192,7 @@ module ApplicationHelper
 
   # Only shown to users who switched Zakat on in Settings > Preferences.
   def zakat_nav_item
-    return nil unless Current.user&.zakat_enabled?
+    return nil unless Current.user&.zakat_settings&.enabled?
 
     {
       name: t("layouts.application.nav.zakat"),
@@ -207,7 +207,7 @@ module ApplicationHelper
   # The Zakat owed now, or else what the year ending first would come to, as
   # [Money, cycle]; nil when there is neither or Zakat is off. Shown with the totals on the dashboard.
   def zakat_due_summary
-    return nil unless Current.user&.zakat_enabled?
+    return nil unless Current.user&.zakat_settings&.enabled?
 
     tracker = Zakat::Tracker.new(Current.user)
     cycle = tracker.open_cycle

@@ -7,6 +7,8 @@ class Zakat::PaymentExpense
   # Sent as `account_id` to pay in cash. Cash is recorded on the user's Cash account, created the
   # first time it is needed.
   CASH = "cash".freeze
+  # Violet, from Sure's own category palette.
+  CATEGORY_COLOR = Category::COLORS.fetch(8)
   AccountUnavailable = Class.new(StandardError)
 
   # Accounts money can be paid from: writable, open, in the given currency.
@@ -35,8 +37,8 @@ class Zakat::PaymentExpense
     account = @cash ? cash_account : locked_account(@account_id)
     # user_modified keeps a later bank sync from renaming or recategorising what the user paid as Zakat.
     entry = account.entries.new(
-      name: "Zakat: #{recipient}", date: date, amount: amount, currency: account.currency, user_modified: true,
-      notes: [ "Zakat paid to #{recipient}", note ].compact.join(". "), entryable_type: "Transaction",
+      name: I18n.t("zakat.expense.name", recipient: recipient), date: date, amount: amount, currency: account.currency, user_modified: true,
+      notes: [ I18n.t("zakat.expense.notes", recipient: recipient), note ].compact.join(". "), entryable_type: "Transaction",
       entryable_attributes: { category_id: category.id, extra: { Zakat::PAYMENT_MARKER => true } }
     )
     entry.save!
@@ -78,7 +80,7 @@ class Zakat::PaymentExpense
     def category
       family = @user.family
       family.categories.find_by(name: I18n.t("zakat.category_name")) ||
-        family.categories.create!(name: I18n.t("zakat.category_name"), color: "#805dee", lucide_icon: "hand-heart")
+        family.categories.create!(name: I18n.t("zakat.category_name"), color: CATEGORY_COLOR, lucide_icon: "hand-heart")
     end
 
     # The user's Cash account, or a new one. It starts empty: a payment takes it below zero, which

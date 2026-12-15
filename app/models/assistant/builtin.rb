@@ -64,7 +64,7 @@ class Assistant::Builtin < Assistant::Base
 
     responder.respond(previous_response_id: latest_response_id)
 
-    if chat.user.zakat_enabled? && chat.user.zakat_assistant_enabled? && (footer = Zakat::AssistantFooter.for(assistant_message.tool_calls))
+    if chat.user.zakat_settings.enabled? && chat.user.zakat_settings.assistant_enabled? && (footer = Zakat::AssistantFooter.for(assistant_message.tool_calls))
       assistant_message.append_text!(footer)
     end
   rescue => e

@@ -90,6 +90,9 @@ en:
       separate: Record a separate expense.
       first: Amount paid now
     category_name: Zakat
+    expense:
+      name: "Zakat: %{recipient}"
+      notes: "Zakat paid to %{recipient}"
     tour:
       label: "Zakat page tour"
       start: "Show me around"

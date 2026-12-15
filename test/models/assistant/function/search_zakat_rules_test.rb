@@ -3,10 +3,10 @@ require "test_helper"
 class Assistant::Function::SearchZakatRulesTest < ActiveSupport::TestCase
   setup do
     @user = users(:family_admin)
-    @user.update_zakat_preferences(enabled: true, madhhab: "hanafi") if @user.respond_to?(:update_zakat_preferences)
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: "hanafi")
     Zakat::Kb::Indexer.stubs(:indexed?).returns(false)
     @function = Assistant::Function::SearchZakatRules.new(@user)
-    @user.update_zakat_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
+    @user.zakat_settings.update_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
   end
 
   test "answers for the user's madhhab and returns excerpts" do

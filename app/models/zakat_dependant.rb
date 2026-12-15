@@ -2,8 +2,9 @@
 # spouse, a parent. Accounts given to them are judged as theirs, with their own
 # nisab and their own year: the schools judge each person's wealth alone.
 #
-# It answers to the same questions as User, so Zakat::Calculator and
-# Zakat::Tracker work for either. The rules followed are the user's.
+# It answers to the same questions as User (zakat_settings, zakat_tracking,
+# zakat_accounts), so Zakat::Calculator and Zakat::Tracker work for either. The
+# settings followed are the user's; the tracking is the dependant's own.
 class ZakatDependant < ApplicationRecord
   RELATIONS = %w[spouse child parent other].freeze
   # Animals and crops stay with the user: their years are kept per user.
@@ -34,9 +35,12 @@ class ZakatDependant < ApplicationRecord
   # The ones shown: not archived.
   scope :by_name, -> { active.order(:name) }
 
-  delegate :family, :zakat_madhhab, :zakat_calendar, :zakat_nisab_basis, :zakat_gold_nisab_grams,
-           :zakat_debt_mode, :zakat_include_interest?, :zakat_crypto_status, :zakat_metal_price_override,
-           :zakat_family_enabled?, :zakat_livestock_enabled?, :zakat_crops_enabled?, to: :user
+  delegate :family, to: :user
+
+  def zakat_settings = user.zakat_settings
+
+  # Where judging this person's wealth has reached; kept in the `tracking` column.
+  def zakat_tracking = self
 
   # Accounts of `user` that can be given to a dependant.
   def self.assignable_accounts(user)
@@ -50,12 +54,12 @@ class ZakatDependant < ApplicationRecord
   def zakat_kind_payments = ZakatKindPayment.none
 
   # In the Hanafi school a child owes no Zakat on money.
-  def exempt? = minor? && Zakat::Rules.for(zakat_madhhab).child_exempt?
+  def exempt? = minor? && Zakat::Rules.for(zakat_settings.madhhab).child_exempt?
 
   # Where a child owes nothing (Hanafi), no day before coming of age is judged:
   # the year starts then at the earliest. Nil where the schools charge a
   # child's wealth, or nothing changed.
-  def zakat_judged_from = (adult_since if !minor? && Zakat::Rules.for(zakat_madhhab).child_exempt?)
+  def zakat_judged_from = (adult_since if !minor? && Zakat::Rules.for(zakat_settings.madhhab).child_exempt?)
 
   # Replaces the accounts given to this person with the ones listed.
   def assign_accounts(ids)
@@ -68,20 +72,20 @@ class ZakatDependant < ApplicationRecord
     accounts.reset
   end
 
-  # --- What User keeps in its preferences ---
+  # --- Tracking, as ZakatProfile answers it for the user ---
 
-  def zakat_evaluated_on = tracked_date("evaluated_on")
+  def evaluated_on = tracked_date("evaluated_on")
 
-  def zakat_tracked_from = tracked_date("tracked_from")
+  def tracked_from = tracked_date("tracked_from")
 
-  def zakat_history_fingerprint = tracking["fingerprint"]
+  def history_fingerprint = tracking["fingerprint"]
 
-  def update_zakat_tracking(evaluated_on:, tracked_from:, fingerprint:)
+  def update_tracking(evaluated_on:, tracked_from:, fingerprint:)
     update!(tracking: tracking.merge("evaluated_on" => evaluated_on.iso8601, "tracked_from" => tracked_from.iso8601, "fingerprint" => fingerprint))
   end
 
   # The message about a removed year is for the user's own page only.
-  def add_zakat_removed_years(_dates) = nil
+  def add_removed_years(_dates) = nil
 
   private
     def tracked_date(key)

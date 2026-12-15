@@ -10,6 +10,15 @@ class HoldingsControllerTest < ActionDispatch::IntegrationTest
     @holding = @account.holdings.first
   end
 
+  test "saving what a stock is held for queues the Zakat years to be worked out again" do
+    users(:family_admin).zakat_settings.update_preferences(enabled: true)
+
+    assert_enqueued_with(job: Zakat::RefreshJob, args: [ @account.family_id ]) do
+      patch update_zakat_holding_path(@holding), params: { zakat: { purpose: "trading" } }
+    end
+    assert_equal "trading", ZakatSecurityPurpose.for_holding(@holding).purpose
+  end
+
   test "gets holdings" do
     get holdings_url(account_id: @account.id)
     assert_response :success

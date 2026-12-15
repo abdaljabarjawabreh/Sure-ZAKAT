@@ -69,7 +69,7 @@
     </div>
 
     <%= styled_form_with scope: :zakat, url: zakat_path(tab: "family"), method: :patch, class: "border-t border-subdued pt-4", data: { controller: "auto-submit-form" } do %>
-      <%= render "zakat/toggle_row", field: "shared_with_family", checked: Current.user.zakat_shared_with_family?, title: t(".share"), hint: t(".share_hint") %>
+      <%= render "zakat/toggle_row", field: "shared_with_family", checked: Current.user.zakat_settings.shared_with_family?, title: t(".share"), hint: t(".share_hint") %>
     <% end %>
   <% end %>
 
@@ -111,7 +111,7 @@
           <% if fitr.rules.pay_by_value? %>
             <%= form.number_field :fitr_price_per_kg,
                   label: t(".price_per_kg", currency: fitr.currency), help_text: t(".price_per_kg_hint"),
-                  value: Current.user.zakat_fitr_price_per_kg, min: 0, step: "any",
+                  value: Current.user.zakat_settings.fitr_price_per_kg, min: 0, step: "any",
                   data: { auto_submit_form_target: "auto" } %>
           <% end %>
         <% end %>

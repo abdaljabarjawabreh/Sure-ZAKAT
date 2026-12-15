@@ -328,21 +328,21 @@
       <%= render DS::Toggle.new(
             id: "user_zakat_enabled",
             name: "user[zakat_enabled]",
-            checked: @user.zakat_enabled?,
+            checked: @user.zakat_settings.enabled?,
             data: { auto_submit_form_target: "auto" }
       ) %>
     </label>
-    <% if @user.zakat_enabled? %>
+    <% if @user.zakat_settings.enabled? %>
       <%= form.select :zakat_madhhab,
           Zakat::MADHHABS.map { |madhhab| [ t("zakat.madhhabs.#{madhhab}"), madhhab ] },
-          { label: t(".zakat_madhhab"), hint: t(".zakat_madhhab_hint"), selected: @user.zakat_madhhab, include_blank: t(".zakat_madhhab_prompt") },
+          { label: t(".zakat_madhhab"), hint: t(".zakat_madhhab_hint"), selected: @user.zakat_settings.madhhab, include_blank: t(".zakat_madhhab_prompt") },
           { data: { auto_submit_form_target: "auto" } } %>
       <p class="text-sm text-secondary"><%= t(".zakat_recalculates") %></p>
     <% end %>
   <% end %>
 <% end %>
 
-<% if @user.zakat_enabled? %>
+<% if @user.zakat_settings.enabled? %>
   <%= settings_section title: t(".zakat_experimental_title"), subtitle: t(".zakat_experimental_subtitle") do %>
     <%= styled_form_with scope: :user, url: settings_preferences_path, method: :patch, class: "space-y-4",
           data: { controller: "auto-submit-form" } do %>
@@ -355,7 +355,7 @@
           <%= render DS::Toggle.new(
                 id: "user_zakat_#{flag}_enabled",
                 name: "user[zakat_#{flag}_enabled]",
-                checked: @user.public_send(:"zakat_#{flag}_enabled?"),
+                checked: @user.zakat_settings.flag_enabled?(flag),
                 data: { auto_submit_form_target: "auto" }
           ) %>
         </label>

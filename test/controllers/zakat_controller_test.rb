@@ -6,12 +6,13 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     @family = @user.family
     @family.accounts.destroy_all
     @user.zakat_cycles.destroy_all
-    @user.update_zakat_preferences(enabled: true, madhhab: "shafii", nisab_basis: "silver", silver_price_override: "1")
-    @user.update_zakat_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: "shafii", nisab_basis: "silver", silver_price_override: "1")
+    @user.zakat_settings.update_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
+    @user.reload
   end
 
   test "redirects to preferences when Zakat is off" do
-    @user.update_zakat_preferences(enabled: false)
+    @user.zakat_settings.update_preferences(enabled: false)
     get zakat_path
     assert_redirected_to settings_preferences_path
   end
@@ -22,7 +23,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
 
     post tour_seen_zakat_path
     assert_response :no_content
-    assert @user.reload.zakat_tour_seen?
+    assert @user.reload.zakat_settings.tour_seen?
 
     get zakat_path
     assert_select "[data-controller='zakat-tour'][data-zakat-tour-auto-value='false']"
@@ -31,7 +32,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
 
   test "showing the page doesn't record the tour as seen" do
     get zakat_path
-    assert_not @user.reload.zakat_tour_seen?
+    assert_not @user.reload.zakat_settings.tour_seen?
   end
 
   test "no year starts below the nisab" do
@@ -44,7 +45,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
 
   test "the overview separates a completed assessment from current wealth and credit" do
     cash(100)
-    @user.update_zakat_evaluated_on(Date.current)
+    @user.zakat_tracking.update_evaluated_on(Date.current)
     @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri",
                                status: "due", matured_on: Date.current, matured_net: 10_000)
     @user.zakat_payments.create!(amount: 100, currency: "USD", status: "paid", paid_on: Date.current)
@@ -77,7 +78,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a restricted running year shows the opening date instead of payment actions" do
-    @user.update_zakat_preferences(madhhab: "maliki")
+    @user.zakat_settings.update_preferences(madhhab: "maliki")
     cash(10_000)
     get zakat_path
     assert_no_payment_actions
@@ -108,7 +109,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
 
   test "the dialog identifies the early portion when one payment covers both kinds of year" do
     cash(12_000)
-    @user.update_zakat_evaluated_on(Date.current)
+    @user.zakat_tracking.update_evaluated_on(Date.current)
     @user.zakat_cycles.create!(started_on: Date.current - 355, ends_on: Date.yesterday, calendar: "hijri",
                                status: "due", matured_on: Date.yesterday, matured_net: 10_000)
     @user.zakat_cycles.create!(started_on: Date.yesterday, ends_on: Date.current + 353, calendar: "hijri",
@@ -140,6 +141,24 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_equal 200, account.entries.order(:created_at).last.amount
   end
 
+  test "a later visit the same day reads the figures without working them out again" do
+    cash(10_000)
+    get zakat_path
+
+    Zakat::Tracker.any_instance.expects(:refresh!).never
+    get zakat_path
+    get zakat_path, headers: { "Turbo-Frame" => "zakat_figures" }
+    assert_response :success
+  end
+
+  test "the first visit of a day works the years out" do
+    cash(10_000)
+    @user.zakat_tracking.update_evaluated_on(Date.current - 1)
+
+    get zakat_path
+    assert_equal Date.current, @user.reload.zakat_tracking.evaluated_on
+  end
+
   test "reaching the nisab starts a year" do
     cash(10_000)
     get zakat_path
@@ -166,8 +185,8 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   test "saves the nisab basis and calendar" do
     patch zakat_path, params: { zakat: { nisab_basis: "gold", calendar: "gregorian" } }
     assert_redirected_to zakat_path
-    assert_equal "gold", @user.reload.zakat_nisab_basis
-    assert_equal "gregorian", @user.zakat_calendar
+    assert_equal "gold", @user.reload.zakat_settings.nisab_basis
+    assert_equal "gregorian", @user.zakat_settings.calendar
   end
 
   test "warns when a currency has no exchange rate" do
@@ -178,7 +197,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "cannot pay when nothing is owed" do
-    @user.update_zakat_preferences(madhhab: "hanafi")
+    @user.zakat_settings.update_preferences(madhhab: "hanafi")
     account = cash(10_000)
     get zakat_path
     account.update!(balance: 100)
@@ -195,13 +214,13 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     [ "1,5", "abc", "-3", "0" ].each do |value|
       patch zakat_path, params: { zakat: { silver_price_override: value } }
       assert_equal "The price was not saved. Enter a positive number, using a dot for decimals.", flash[:alert], value
-      assert_equal 1, @user.reload.zakat_metal_price_override("silver"), value
+      assert_equal 1, @user.reload.zakat_settings.metal_price_override("silver"), value
     end
   end
 
   test "an empty price goes back to the live price" do
     patch zakat_path, params: { zakat: { silver_price_override: "" } }
-    assert_nil @user.reload.zakat_metal_price_override("silver")
+    assert_nil @user.reload.zakat_settings.metal_price_override("silver")
   end
 
   test "ignores a malformed request" do
@@ -212,7 +231,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   test "a second click does not pay the same money again" do
     cash(10_000)
     %w[hanafi shafii].each do |madhhab|
-      @user.update_zakat_preferences(madhhab: madhhab)
+      @user.zakat_settings.update_preferences(madhhab: madhhab)
       @user.zakat_cycles.destroy_all
       @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri",
                                  status: "due", matured_on: Date.current, matured_net: 10_000)
@@ -233,7 +252,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     cash(10_000)
     @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri",
                                status: "due", matured_on: Date.current, matured_net: 10_000)
-    @user.update_zakat_preferences(calendar: "gregorian")
+    @user.zakat_settings.update_preferences(calendar: "gregorian")
     pay_in_cash
     assert_equal 250, @user.zakat_cycles.paid.sole.paid_amount
   end
@@ -268,17 +287,19 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     pay_in_cash
 
     assert_equal 0, @user.zakat_kind_payments.count
+    # As after the flock's account syncs.
+    Zakat::RefreshJob.perform_now(@family.id)
     get zakat_path
     assert_equal 1, @user.zakat_herd_years.where(status: "due").count
   end
 
   test "a metal price too large to be real is rejected" do
-    @user.update_zakat_preferences(enabled: true)
+    @user.zakat_settings.update_preferences(enabled: true)
     patch zakat_path, params: { zakat: { gold_price_override: "1" + "0" * 40 } }
 
     assert_redirected_to zakat_path
     assert flash[:alert].present?
-    assert_nil @user.reload.zakat_metal_price_override("gold")
+    assert_nil @user.reload.zakat_settings.metal_price_override("gold")
   end
 
   test "says so once when a recalculation removes a year that was due" do
@@ -287,13 +308,15 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
       account.balances.create!(date: Date.current - i, balance: 10_000, cash_balance: 10_000, currency: account.currency,
                                start_cash_balance: 10_000, start_non_cash_balance: 0)
     end
-    @user.update_zakat_tracking(evaluated_on: Date.current - 380, tracked_from: Date.current - 380, fingerprint: nil)
+    @user.zakat_tracking.update_tracking(evaluated_on: Date.current - 380, tracked_from: Date.current - 380, fingerprint: nil)
     get zakat_path
     year = @user.zakat_cycles.where(status: "due").sole
     assert_nil flash[:alert]
 
     account.balances.update_all(balance: 0, cash_balance: 0)
     account.update!(balance: 0, cash_balance: 0)
+    # As after the account syncs.
+    Zakat::RefreshJob.perform_now(@family.id)
 
     get zakat_path, headers: { "Turbo-Frame" => "zakat_figures" }
     assert_nil flash[:alert], "kept for a full page"

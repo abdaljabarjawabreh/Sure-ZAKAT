@@ -1,6 +1,6 @@
 <%# locals: (herds:, herd_tracker:) %>
 <% calculator = herd_tracker.calculator %>
-<% by_value = Current.user.zakat_animals_by_value? %>
+<% by_value = Current.user.zakat_settings.animals_by_value? %>
 <% if herds.any? %>
   <div class="space-y-4">
     <div class="flex flex-wrap justify-between items-center gap-3">
@@ -27,7 +27,7 @@
               <%= form.number_field animal,
                     name: "zakat[animal_prices][#{animal}]",
                     label: t("zakat.animals.price", animal: t("zakat.animals.#{animal}", count: 1), currency: calculator.currency),
-                    value: Current.user.zakat_animal_prices[animal], min: 0, step: "any",
+                    value: Current.user.zakat_settings.animal_prices[animal], min: 0, step: "any",
                     data: { auto_submit_form_target: "auto" } %>
             <% end %>
           </div>

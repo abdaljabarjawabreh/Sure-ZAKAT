@@ -12,7 +12,7 @@ class Zakat::LivestockGrazingTest < ActiveSupport::TestCase
     ZakatHeadCount.delete_all
     @user.zakat_herd_years.delete_all
     @user.update!(preferences: {})
-    @user.update_zakat_preferences(enabled: true, livestock_enabled: true, nisab_basis: "silver", silver_price_override: "33")
+    @user.zakat_settings.update_preferences(enabled: true, livestock_enabled: true, nisab_basis: "silver", silver_price_override: "33")
   end
 
   test "grazing, fed and working animals per school" do
@@ -27,13 +27,13 @@ class Zakat::LivestockGrazingTest < ActiveSupport::TestCase
   test "fed sheep owe in the Maliki school only" do
     flock(50, "fed")
     { "maliki" => 50, "hanafi" => 0, "shafii" => 0, "hanbali" => 0 }.each do |school, count|
-      @user.update_zakat_preferences(madhhab: school)
+      @user.zakat_settings.update_preferences(madhhab: school)
       assert_equal count, Zakat::Calculator.new(@user.reload).herds.sole.count, school
     end
   end
 
   test "an entry with no grazing answer is not counted and is named" do
-    @user.update_zakat_preferences(madhhab: "maliki")
+    @user.zakat_settings.update_preferences(madhhab: "maliki")
     account = flock(50, "grazing")
     account.accountable.update_column(:zakat_grazing_status, nil)
     ZakatHeadCount.delete_all
@@ -50,7 +50,7 @@ class Zakat::LivestockGrazingTest < ActiveSupport::TestCase
   test "a herd sold after its year ended still owes that year, in every school" do
     %w[hanafi maliki shafii hanbali].each do |school|
       reset
-      @user.update_zakat_preferences(madhhab: school)
+      @user.zakat_settings.update_preferences(madhhab: school)
       account = flock(50, "grazing", held_since: Date.current - 400)
       travel_to(Date.current - 1) { account.accountable.update!(zakat_quantity: 0) }
 
@@ -62,7 +62,7 @@ class Zakat::LivestockGrazingTest < ActiveSupport::TestCase
   test "a dip below the nisab during the year breaks it except in the Hanafi school" do
     %w[hanafi maliki shafii hanbali].each do |school|
       reset
-      @user.update_zakat_preferences(madhhab: school)
+      @user.zakat_settings.update_preferences(madhhab: school)
       account = flock(50, "grazing", held_since: Date.current - 400)
       travel_to(Date.current - 200) { account.accountable.update!(zakat_quantity: 30) }
       travel_to(Date.current - 150) { account.accountable.update!(zakat_quantity: 50) }
@@ -73,7 +73,7 @@ class Zakat::LivestockGrazingTest < ActiveSupport::TestCase
   end
 
   test "the count at the year end sets what is due, not today's" do
-    @user.update_zakat_preferences(madhhab: "shafii")
+    @user.zakat_settings.update_preferences(madhhab: "shafii")
     account = flock(130, "grazing", held_since: Date.current - 400)
     travel_to(Date.current - 10) { account.accountable.update!(zakat_quantity: 300) }
 

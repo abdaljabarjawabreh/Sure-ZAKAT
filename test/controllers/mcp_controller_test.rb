@@ -758,7 +758,7 @@ class McpControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a user who turned AI off can't reach Zakat web search over MCP" do
-    @user.update_zakat_preferences(enabled: true, assistant_enabled: true)
+    @user.zakat_settings.update_preferences(enabled: true, assistant_enabled: true)
     @user.update!(ai_enabled: false)
     Zakat::WebSearch.expects(:new).never
 

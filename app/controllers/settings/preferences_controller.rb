@@ -45,7 +45,11 @@ class Settings::PreferencesController < ApplicationController
       Zakat::FLAGS.each do |flag|
         attrs[:"#{flag}_enabled"] = user_params[:"zakat_#{flag}_enabled"] if user_params.key?(:"zakat_#{flag}_enabled")
       end
-      @user.update_zakat_preferences(attrs) if attrs.any?
+      return if attrs.empty?
+
+      @user.zakat_settings.update_preferences(attrs)
+      # A new madhhab or part changes what counts, so the years are worked out again now.
+      Zakat::Refresh.call(@user) if @user.zakat_settings.enabled?
     end
 
     # The loan replay is gated on the family flag, and its result is stored in

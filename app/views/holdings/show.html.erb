@@ -154,18 +154,17 @@
         </dl>
       </div>
     <% end %>
-    <% if Current.user.zakat_enabled? && @holding.account.accountable_type == "Investment" %>
-      <% zakat_record = ZakatSecurityPurpose.find_by(account_id: @holding.account_id, security_id: @holding.security_id) %>
+    <% if Current.user.zakat_settings.enabled? && @holding.account.accountable_type == "Investment" %>
       <% terms = @holding.account.accountable %>
       <% dialog.with_section(title: t("zakat.holding_zakat_title"), open: false) do %>
         <%= styled_form_with scope: :zakat, url: update_zakat_holding_path(@holding), method: :patch, class: "space-y-3 px-3 py-4", data: { controller: "zakat-fields" } do |form| %>
-          <% purpose = zakat_record&.purpose || terms.zakat_purpose %>
+          <% purpose = @zakat_purpose&.purpose || terms.zakat_purpose %>
           <%= form.select :purpose,
               ZakatSecurityPurpose::PURPOSES.map { |p| [ t("zakat.stock_purposes.#{p}"), p ] },
               { label: t("zakat.investment_purpose_label"), selected: purpose, include_blank: false },
               { data: { zakat_fields_target: "select", action: "zakat-fields#update" } } %>
-          <%= render "shared/zakat_stock_fields", form: form, dividends: :dividends, company_pays: :company_pays, outside: :dividends_outside, outside_value: zakat_record ? zakat_record.dividends_outside : terms.zakat_dividends_outside,
-              company_pays_value: zakat_record&.company_pays ? "1" : "0", dividends_value: zakat_record&.dividends_amount || terms.zakat_dividends %>
+          <%= render "shared/zakat_stock_fields", form: form, dividends: :dividends, company_pays: :company_pays, outside: :dividends_outside, outside_value: @zakat_purpose ? @zakat_purpose.dividends_outside : terms.zakat_dividends_outside,
+              company_pays_value: @zakat_purpose&.company_pays ? "1" : "0", dividends_value: @zakat_purpose&.dividends_amount || terms.zakat_dividends %>
           <%= form.submit t("zakat.holding_zakat_save") %>
         <% end %>
       <% end %>

@@ -5,9 +5,9 @@ class Assistant::Function::GetZakatSummaryTest < ActiveSupport::TestCase
     @user = users(:family_admin)
     @user.family.accounts.destroy_all
     @user.zakat_cycles.destroy_all
-    @user.update_zakat_preferences(enabled: true, madhhab: "shafii", nisab_basis: "silver", silver_price_override: "1")
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: "shafii", nisab_basis: "silver", silver_price_override: "1")
     @fn = Assistant::Function::GetZakatSummary.new(@user)
-    @user.update_zakat_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
+    @user.zakat_settings.update_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
   end
 
   test "has the right name and takes no parameters" do
@@ -16,7 +16,7 @@ class Assistant::Function::GetZakatSummaryTest < ActiveSupport::TestCase
   end
 
   test "refuses when Zakat is off" do
-    @user.update_zakat_preferences(enabled: false)
+    @user.zakat_settings.update_preferences(enabled: false)
 
     assert_equal "zakat_not_enabled", @fn.call[:error]
   end

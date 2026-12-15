@@ -144,7 +144,7 @@ module Assistant
       ]
 
       classes += PREVIEW_FUNCTION_CLASSES if user&.preview_features_enabled?
-      classes += zakat_function_classes(user) if user&.zakat_enabled? && user.zakat_assistant_enabled?
+      classes += zakat_function_classes(user) if user&.zakat_settings&.enabled? && user.zakat_settings.assistant_enabled?
       classes -= FAMILY_CONFIG_FUNCTION_CLASSES if user&.guest?
       classes.select { |fn_class| ALWAYS_LISTED_FUNCTION_CLASSES.include?(fn_class) || ai_feature_available?(fn_class, user) }
     end

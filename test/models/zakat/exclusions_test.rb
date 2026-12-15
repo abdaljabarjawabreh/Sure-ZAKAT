@@ -5,9 +5,9 @@ class Zakat::ExclusionsTest < ActiveSupport::TestCase
     @user = users(:family_admin)
     @user.family.accounts.destroy_all
     @user.zakat_cycles.destroy_all
-    @user.update_zakat_preferences(enabled: true, madhhab: "hanafi", silver_price_override: "1", gold_price_override: "1000")
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: "hanafi", silver_price_override: "1", gold_price_override: "1000")
     @today = Date.current
-    @user.update_zakat_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
+    @user.zakat_settings.update_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
   end
 
   test "money paid on early and then spent does not hide new income" do

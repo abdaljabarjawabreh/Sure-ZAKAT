@@ -13,7 +13,7 @@ class Zakat::Kb::Indexer
     ActiveRecord::Base.connection.select_value(
       "SELECT COUNT(*) FROM vector_store_chunks WHERE store_id = #{ActiveRecord::Base.connection.quote(Zakat::Kb::STORE_ID)}"
     ).to_i >= Zakat::Kb.chunks.size
-  rescue StandardError
+  rescue ActiveRecord::ActiveRecordError
     false
   end
 

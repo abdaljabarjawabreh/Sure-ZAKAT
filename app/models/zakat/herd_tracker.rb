@@ -31,13 +31,13 @@ class Zakat::HerdTracker
 
   # With livestock switched off, the years are left exactly as they were.
   def refresh!
-    return unless @user.zakat_livestock_enabled?
+    return unless @user.zakat_settings.livestock_enabled?
 
     @user.with_lock { categories.each { |category| advance(category) } }
   end
 
   def cards
-    return [] unless @user.zakat_livestock_enabled?
+    return [] unless @user.zakat_settings.livestock_enabled?
 
     years = @user.zakat_herd_years.open.order(:started_on).group_by(&:category)
     (herds.keys | years.keys).map { |category| card(category, years.fetch(category, [])) }
@@ -45,8 +45,8 @@ class Zakat::HerdTracker
 
   # What [[animal, count], ...] is worth in money, or nil when that is turned
   # off or a price is missing.
-  def value_of(animals, prices = @user.zakat_animal_prices)
-    return unless @user.zakat_animals_by_value? && animals.any? && animals.all? { |animal, _| prices[animal].to_d.positive? }
+  def value_of(animals, prices = @user.zakat_settings.animal_prices)
+    return unless @user.zakat_settings.animals_by_value? && animals.any? && animals.all? { |animal, _| prices[animal].to_d.positive? }
 
     animals.sum(0.to_d) { |animal, count| prices[animal].to_d * count.to_i }
   end
@@ -55,7 +55,7 @@ class Zakat::HerdTracker
   # `paid_value` their value in money was given instead. Returns the
   # ZakatKindPayment, or nil when they are not owed or may not be given yet.
   def give!(year_id, animals, recipient: nil, recipient_category: nil, note: nil, paid_value: nil)
-    return unless @user.zakat_livestock_enabled?
+    return unless @user.zakat_settings.livestock_enabled?
 
     @user.with_lock do
       year = @user.zakat_herd_years.open.find_by(id: year_id)
@@ -71,7 +71,7 @@ class Zakat::HerdTracker
         kind: "livestock", category: year.category, name: herd&.name || I18n.t("zakat.categories.#{year.category}"),
         quantity: year.animal_count || herd.count, due: animals, paid_on: Date.current, ends_on: year.ends_on, zakat_herd_year: year,
         recipient: recipient.presence, recipient_category: recipient_category.presence, note: note.presence,
-        paid_value: (paid_value if @user.zakat_animals_by_value?)
+        paid_value: (paid_value if @user.zakat_settings.animals_by_value?)
       )
       year.given = year.given.merge(animals) { |_, before, now| before.to_i + now }
       if year.due?

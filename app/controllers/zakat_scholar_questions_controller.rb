@@ -47,7 +47,7 @@ class ZakatScholarQuestionsController < ApplicationController
 
     # A starting text from what the app left out for a scholar. Names and reasons only, no amounts.
     def draft
-      madhhab = Current.user.zakat_madhhab
+      madhhab = Current.user.zakat_settings.madhhab
       lines = [ t(".draft.intro"), "", t(".draft.madhhab", madhhab: madhhab ? t("zakat.madhhabs.#{madhhab}", default: madhhab.humanize) : t(".draft.no_madhhab")) ]
 
       items = Zakat::Calculator.new(Current.user).needs_scholar
@@ -59,7 +59,8 @@ class ZakatScholarQuestionsController < ApplicationController
       lines << "" << t(".draft.question")
       lines.join("\n")
     rescue StandardError => e
-      Rails.logger.warn("[Zakat] scholar question draft failed: #{e.class}: #{e.message}")
+      Zakat.capture_failure("Scholar question draft could not list what needs a scholar", error: e,
+                            source: "ZakatScholarQuestionsController#draft", user: Current.user, family: Current.family)
       t(".draft.intro")
     end
 end

@@ -7,8 +7,8 @@ class ZakatPaymentReviewTest < ActionDispatch::IntegrationTest
     @family = @user.family
     @family.accounts.destroy_all
     @user.zakat_cycles.destroy_all
-    @user.update_zakat_preferences(enabled: true, madhhab: "shafii", nisab_basis: "silver", silver_price_override: "1")
-    @user.update_zakat_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: "shafii", nisab_basis: "silver", silver_price_override: "1")
+    @user.zakat_settings.update_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
     @bank = @family.accounts.create!(name: "Bank", balance: 12_000, currency: @family.currency, accountable: Depository.new, owner: @user)
     @cycle = @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri",
                                         status: "due", matured_on: Date.current, matured_net: 10_000)

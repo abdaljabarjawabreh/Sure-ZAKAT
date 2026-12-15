@@ -24,6 +24,7 @@ class Account::Syncer
   def perform_post_sync(sync = nil)
     account.family.auto_match_transfers!(account: account, on_or_after: sync&.window_start_date)
     restate_if_cost_basis_method_changed
+    queue_zakat_refresh
   end
 
   # Also run by SecuritySplitRematerializeJob, which rebuilds balances outside a sync.
@@ -40,6 +41,14 @@ class Account::Syncer
   end
 
   private
+    # The new balances can change what Zakat is owed, so the years are worked out
+    # again for the family's users who have Zakat on.
+    def queue_zakat_refresh
+      return unless ZakatProfile.joins(:user).where(enabled: true, users: { family_id: account.family_id }).exists?
+
+      Zakat::RefreshJob.perform_later(account.family_id)
+    end
+
     # A method saved while this run was calculating left its figures on the
     # old one, and the form's sync_later folded into this run. Once it has
     # completed, a new sync restates them. Post-sync also runs after a failed

@@ -126,9 +126,9 @@ module Assistant::Configurable
       # Only for users who turned Zakat on. The numbers come from the Zakat tools,
       # never from the model's memory.
       def zakat_context(user)
-        return "" unless user&.zakat_enabled? && user.zakat_assistant_enabled?
+        return "" unless user&.zakat_settings&.enabled? && user.zakat_settings.assistant_enabled?
 
-        madhhab = user.zakat_madhhab || "not chosen yet"
+        madhhab = user.zakat_settings.madhhab || "not chosen yet"
         <<~ZAKAT
 
           ## Zakat

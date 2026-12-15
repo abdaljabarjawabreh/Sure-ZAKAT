@@ -1,42 +1,18 @@
 class ZakatController < ApplicationController
   include ZakatEnabled
 
-  TABS = %w[overview animals payments scenario family logs].freeze
-  # The experimental part each tab belongs to.
-  TAB_FLAGS = { "animals" => "livestock", "payments" => "planning", "scenario" => "planning", "family" => "family" }.freeze
-  # The same for the "why" pages about one.
+  # The experimental part each "why" page belongs to.
   WHY_FLAGS = { "livestock" => "livestock", "crops" => "crops", "fitr" => "family" }.freeze
 
   require_zakat_flag :planning, only: %i[scenario calendar]
 
+  # Reads the figures; they are worked out again after each account sync (Zakat::RefreshJob).
+  # The page only does it itself for the first visit of the day, so a year that ended
+  # overnight is shown as due even before the daily run.
   def show
-    @calculator = Zakat::Calculator.new(Current.user)
-    @tracker = Zakat::Tracker.new(Current.user, calculator: @calculator)
-    @tracker.refresh!
+    Zakat::Refresh.call(Current.user) if Zakat::Refresh.behind?(Current.user)
     warn_of_removed_years
-    @insights = Zakat::Insights.new(@calculator)
-    @cycles = @tracker.open_cycles
-    @cycle = @tracker.open_cycle
-    @due_years = @cycles.select(&:due?)
-    @expected_amount = @tracker.expected_amount
-    set_payment_state(@tracker)
-    if @payable.zero? && @cycle && !@calculator.rules.early_payment_allowed?(@cycle.days_left) &&
-        @calculator.nisab_reached? && @expected_amount > @tracker.advance_credit
-      @early_payment_on = @cycle.ends_on - @calculator.rules.early_payment_days
-    end
-    @payments = Current.user.zakat_cycles.paid.logged.newest_first
-    @kind_payments = Current.user.zakat_kind_payments.newest_first.select { |p| flag?(p.kind == "crop" ? "crops" : "livestock") }
-    @herd_tracker = Zakat::HerdTracker.new(Current.user, calculator: @calculator)
-    @herd_tracker.refresh!
-    @herds = @herd_tracker.cards
-    @schedule = Zakat::Schedule.new(Current.user, tracker: @tracker)
-    @zakat_payments = Current.user.zakat_payments.order(Arel.sql("COALESCE(paid_on, planned_on) DESC"), created_at: :desc).to_a
-    @people = Zakat::People.new(Current.user, tracker: @tracker)
-    @tabs = TABS.select { |tab| TAB_FLAGS[tab].nil? || flag?(TAB_FLAGS[tab]) }
-    @fitr = Zakat::Fitr.new(Current.user)
-    @fitr_payments = flag?("family") ? Current.user.zakat_fitr_payments.order(paid_on: :desc, name: :asc) : ZakatFitrPayment.none
-    @scenario = scenario_for(@tracker)
-    @active_tab = params[:tab].presence_in(@tabs) || "overview"
+    @overview = Zakat::Overview.new(Current.user, tab: params[:tab], scenario: scenario_params)
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.zakat"), nil ] ]
   end
 
@@ -54,8 +30,9 @@ class ZakatController < ApplicationController
     if permitted[:animal_prices].is_a?(Hash) && !permitted[:animal_prices].values.all? { |value| valid_price?(value) }
       invalid[:animal_prices] = permitted[:animal_prices]
     end
-    Current.user.update_zakat_preferences(permitted.except(*invalid.keys))
-    tab = params[:tab].presence_in(TABS)
+    Current.user.zakat_settings.update_preferences(permitted.except(*invalid.keys))
+    Zakat::Refresh.call(Current.user)
+    tab = params[:tab].presence_in(Zakat::Overview::TABS)
     redirect_to (tab ? zakat_path(tab: tab) : zakat_path), alert: (t(".invalid_price") if invalid.any?)
   end
 
@@ -68,22 +45,21 @@ class ZakatController < ApplicationController
     return head(:not_found) unless @explanation.known?
 
     if @explanation.key == :money_due
+      Zakat::Refresh.call(Current.user) if Zakat::Refresh.behind?(Current.user)
       @tracker = Zakat::Tracker.new(Current.user, calculator: @explanation.calculator)
-      @tracker.refresh!
     end
   end
 
   # The what-if figures, replaced as the form changes.
   def scenario
-    @scenario = scenario_for(Zakat::Tracker.new(Current.user))
+    @scenario = Zakat::Scenario.new(Current.user, tracker: Zakat::Tracker.new(Current.user), **scenario_params)
     render partial: "zakat/scenario_result", locals: { scenario: @scenario }
   end
 
   # The dates ahead as a file any calendar app can open.
   def calendar
+    Zakat::Refresh.call(Current.user) if Zakat::Refresh.behind?(Current.user)
     tracker = Zakat::Tracker.new(Current.user)
-    tracker.refresh!
-    Zakat::HerdTracker.new(Current.user, calculator: tracker.calculator).refresh!
     send_data Zakat::Schedule.new(Current.user, tracker: tracker).to_ical, filename: "zakat.ics", type: "text/calendar", disposition: "attachment"
   end
 
@@ -122,7 +98,7 @@ class ZakatController < ApplicationController
 
   # Records one harvest's crop as paid. A crop is paid in kind, so there is no expense.
   def pay_crop
-    if Zakat::Calculator.new(Current.user).pay_crop!(params[:account_id].to_s)
+    if Zakat::PayCrop.call(Current.user, params[:account_id])
       redirect_to zakat_path(tab: "logs"), notice: t(".paid")
     else
       redirect_to zakat_path, alert: t(".nothing_due")
@@ -131,7 +107,7 @@ class ZakatController < ApplicationController
 
   # Sent by the page tour once it has opened by itself, so it doesn't again.
   def tour_seen
-    Current.user.mark_zakat_tour_seen!
+    Current.user.zakat_settings.mark_tour_seen!
     head :no_content
   end
 
@@ -144,7 +120,7 @@ class ZakatController < ApplicationController
       currency = user.family.currency
       case kind
       when "dependant"
-        return unless user.zakat_family_enabled?
+        return unless user.zakat_settings.family_enabled?
 
         person = user.zakat_dependants.find_by(id: key)
         tracker = person && !person.archived? && !person.exempt? && Zakat::Tracker.new(person)
@@ -159,7 +135,7 @@ class ZakatController < ApplicationController
         amount = review.remaining
         RecordTarget.new(t("zakat.record.title"), person.name, pay_zakat_dependant_path(person), amount, tracker.calculator.currency, nil) if amount.positive?
       when "instalment"
-        return unless user.zakat_planning_enabled?
+        return unless user.zakat_settings.planning_enabled?
 
         payment = user.zakat_payments.find_by(id: key, status: "planned")
         return unless payment
@@ -170,7 +146,7 @@ class ZakatController < ApplicationController
         in_kind = t("zakat.payment_methods.goods") if goods
         RecordTarget.new(t("zakat.record.title"), name, pay_zakat_payment_path(payment), goods ? nil : payment.amount, payment.currency, in_kind)
       when "fitr"
-        return unless user.zakat_family_enabled?
+        return unless user.zakat_settings.family_enabled?
 
         fitr = Zakat::Fitr.new(user)
         selected = key == "all" ? nil : key
@@ -184,7 +160,7 @@ class ZakatController < ApplicationController
         value = fitr.value_each && fitr.value_each * chosen.size
         RecordTarget.new(t("zakat.record.title"), name, url, value, fitr.currency, (value ? nil : t("zakat.show.crop_kg", kg: helpers.zakat_kilos(fitr.kilos_each * chosen.size))))
       when "crop"
-        harvest = Zakat::Calculator.new(user).harvests.find { |h| h.account.id == key && h.owed? }
+        harvest = Zakat::Calculator.new(user).crops.owed_on(key)
         RecordTarget.new(t("zakat.record.title"), harvest.account.name, pay_crop_zakat_path(account_id: key), nil, currency, t("zakat.show.crop_kg", kg: helpers.zakat_kilos(harvest.due_kg))) if harvest
       end
     end
@@ -232,18 +208,11 @@ class ZakatController < ApplicationController
       end
     end
 
-    def set_payment_state(tracker)
-      @remaining_due = tracker.remaining_due
-      @payable = tracker.payable_remaining
-      @early_only = @remaining_due.zero?
-      @mixed_payment = @remaining_due.positive? && @payable > @remaining_due
-    end
+    def flag?(name) = Current.user.zakat_settings.flag_enabled?(name)
 
-    def flag?(name) = Current.user.public_send(:"zakat_#{name}_enabled?")
-
-    def scenario_for(tracker)
+    def scenario_params
       submitted = params[:scenario].is_a?(ActionController::Parameters) ? params[:scenario].permit(:spend, :receive, :sell, :price) : {}
-      Zakat::Scenario.new(Current.user, tracker: tracker, **submitted.to_h.symbolize_keys)
+      submitted.to_h.symbolize_keys
     end
 
     # The background refresh of the figures replaces only its own frame, so a
@@ -251,7 +220,7 @@ class ZakatController < ApplicationController
     def warn_of_removed_years
       return if turbo_frame_request?
 
-      dates = Current.user.take_zakat_removed_years
+      dates = Current.user.zakat_settings.take_removed_years!
       return if dates.empty?
 
       flash.now[:alert] = t(".years_removed", count: dates.size, dates: dates.map { |date| helpers.format_date(date) }.to_sentence)

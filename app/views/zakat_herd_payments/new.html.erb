@@ -6,7 +6,7 @@
     <% else %>
       <%= styled_form_with url: zakat_herd_payments_path, class: "space-y-3", data: { turbo_frame: "_top", controller: "zakat-fields" } do |form| %>
         <%= form.hidden_field :year_id, value: @year.id %>
-        <% if Current.user.zakat_animals_by_value? %>
+        <% if Current.user.zakat_settings.animals_by_value? %>
           <%= form.select :give_as, %w[value animals].map { |way| [ t(".ways.#{way}"), way ] }, { label: t(".give_as") }, { data: { zakat_fields_target: "select", action: "zakat-fields#update" } } %>
         <% end %>
         <% offered = @choices.flatten(1).group_by(&:first).transform_values { |pairs| pairs.map(&:last).max } %>
@@ -26,12 +26,12 @@
           <%= form.number_field animal, name: "animals[#{animal}]", label: t("zakat.animals.#{animal}", count: count), value: count, min: 0, max: count, step: 1 %>
         <% end %>
         <p class="text-xs text-secondary"><%= t(".parts_hint") %></p>
-        <% if Current.user.zakat_animals_by_value? %>
+        <% if Current.user.zakat_settings.animals_by_value? %>
           <div class="space-y-3" data-zakat-fields-target="section" data-show-when="value">
             <% offered.each_key do |animal| %>
               <%= form.number_field "price_#{animal}", name: "prices[#{animal}]",
                     label: t("zakat.animals.price", animal: t("zakat.animals.#{animal}", count: 1), currency: @tracker.calculator.currency),
-                    value: Current.user.zakat_animal_prices[animal], min: 0, step: "any" %>
+                    value: Current.user.zakat_settings.animal_prices[animal], min: 0, step: "any" %>
             <% end %>
             <p class="text-xs text-secondary"><%= t(".value_hint") %></p>
             <%= render DS::Alert.new(message: t("zakat.animals.record_only"), variant: :info) %>

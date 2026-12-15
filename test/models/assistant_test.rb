@@ -21,20 +21,20 @@ class AssistantTest < ActiveSupport::TestCase
 
   test "Zakat tools are listed only for a user who turned Zakat on" do
     user = users(:family_admin)
-    user.update_zakat_preferences(enabled: false)
+    user.zakat_settings.update_preferences(enabled: false)
 
     Assistant::ZAKAT_FUNCTION_CLASSES.each { |fn_class| assert_not_includes Assistant.function_classes(user), fn_class }
     assert_not_includes Assistant.function_classes, Assistant::Function::GetZakatSummary
     assert_not_includes Assistant.function_classes, Assistant::Function::SearchZakatRules
 
-    user.update_zakat_preferences(enabled: true)
+    user.zakat_settings.update_preferences(enabled: true)
 
     Assistant::ZAKAT_FUNCTION_CLASSES.each { |fn_class| assert_includes Assistant.function_classes(user), fn_class }
   end
 
   test "Zakat web search needs the user's own AI switch, the other Zakat tools don't" do
     user = users(:family_admin)
-    user.update_zakat_preferences(enabled: true, assistant_enabled: true)
+    user.zakat_settings.update_preferences(enabled: true, assistant_enabled: true)
     user.update!(ai_enabled: false)
 
     classes = Assistant.function_classes(user)
@@ -50,10 +50,10 @@ class AssistantTest < ActiveSupport::TestCase
     user = users(:family_admin)
     currency = Money::Currency.new("USD")
 
-    user.update_zakat_preferences(enabled: false)
+    user.zakat_settings.update_preferences(enabled: false)
     assert_no_match(/## Zakat/, Assistant::Builtin.send(:default_instructions, currency, "%m/%d/%Y", user: user))
 
-    user.update_zakat_preferences(enabled: true, madhhab: "hanafi")
+    user.zakat_settings.update_preferences(enabled: true, madhhab: "hanafi")
     text = Assistant::Builtin.send(:default_instructions, currency, "%m/%d/%Y", user: user)
     assert_match(/## Zakat/, text)
     assert_match(/hanafi school/, text)
@@ -112,7 +112,7 @@ class AssistantTest < ActiveSupport::TestCase
       { role: "user", content: "Can you help me understand my spending habits?" },
       { role: "user", content: "What is my net worth?" }
     ]
-    users(:family_admin).update_zakat_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
+    users(:family_admin).zakat_settings.update_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
   end
 
   test "errors get added to chat" do
@@ -217,7 +217,7 @@ class AssistantTest < ActiveSupport::TestCase
   end
 
   test "an answer that used Zakat tools lists its rules, labels the web and says it is not a fatwa" do
-    @chat.user.update_zakat_preferences(enabled: true, assistant_enabled: true)
+    @chat.user.zakat_settings.update_preferences(enabled: true, assistant_enabled: true)
     Assistant::Function::SearchZakatRules.any_instance.stubs(:call).returns(excerpts: [ { id: "c1", section: "5.1 Nisab" } ])
     Assistant::Function::SearchZakatWeb.any_instance.stubs(:call).returns(source: "web", sources: [ { title: "A", url: "https://example.org/a" } ])
     assistant = Assistant::Builtin.new(@chat, functions: [ Assistant::Function::SearchZakatRules, Assistant::Function::SearchZakatWeb ])

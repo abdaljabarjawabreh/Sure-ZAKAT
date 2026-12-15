@@ -3,7 +3,7 @@ require "test_helper"
 class Zakat::ScholarQuestionsTest < ActiveSupport::TestCase
   setup do
     @user = users(:family_admin)
-    @user.update_zakat_preferences(enabled: true, madhhab: "shafii")
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: "shafii")
     @store = Zakat::ScholarQuestions.new(@user)
     @scholar = Zakat::Scholars.all.first
   end
@@ -17,7 +17,7 @@ class Zakat::ScholarQuestionsTest < ActiveSupport::TestCase
     question = @store.ask(scholar_id: @scholar.id, body: "  Is my crypto zakatable?  ")
 
     assert_equal "Is my crypto zakatable?", question.body
-    assert_equal "shafii", @user.reload.preferences["zakat_scholar_questions"].first["madhhab"]
+    assert_equal "shafii", @user.reload.zakat_settings.scholar_questions.first["madhhab"]
     assert_not Zakat::ScholarQuestions.new(@user).find(question.id).answered?
   end
 
@@ -50,7 +50,7 @@ class Zakat::ScholarQuestionsTest < ActiveSupport::TestCase
     @store.remove(question.id)
 
     assert_empty Zakat::ScholarQuestions.new(@user.reload).all
-    assert_equal "shafii", @user.zakat_madhhab
-    assert @user.zakat_enabled?
+    assert_equal "shafii", @user.zakat_settings.madhhab
+    assert @user.zakat_settings.enabled?
   end
 end

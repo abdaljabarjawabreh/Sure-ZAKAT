@@ -60,7 +60,7 @@ class Zakat::Schedule
     end
 
     def animal_events
-      return [] unless @user.zakat_livestock_enabled?
+      return [] unless @user.zakat_settings.livestock_enabled?
 
       @user.zakat_herd_years.where(status: "active").map do |year|
         title = I18n.t("zakat.schedule.animals", category: I18n.t("zakat.categories.#{year.category}"))
@@ -69,7 +69,7 @@ class Zakat::Schedule
     end
 
     def payment_events
-      return [] unless @user.zakat_planning_enabled?
+      return [] unless @user.zakat_settings.planning_enabled?
 
       @user.zakat_payments.planned.map do |payment|
         title = payment.recipient.present? ? I18n.t("zakat.schedule.payment_to", name: payment.recipient) : I18n.t("zakat.schedule.payment")
@@ -78,7 +78,7 @@ class Zakat::Schedule
     end
 
     def fitr_events
-      return [] unless @user.zakat_family_enabled?
+      return [] unless @user.zakat_settings.family_enabled?
 
       fitr = Zakat::Fitr.new(@user)
       return [] if fitr.unpaid.empty?
@@ -87,7 +87,7 @@ class Zakat::Schedule
     end
 
     def dependant_events
-      return [] unless @user.zakat_family_enabled?
+      return [] unless @user.zakat_settings.family_enabled?
 
       @user.zakat_dependants.active.includes(:zakat_cycles).reject(&:exempt?).flat_map do |dependant|
         dependant.zakat_cycles.select { |c| c.status == "active" }.group_by(&:ends_on).keys.map do |date|

@@ -181,3 +181,105 @@ untouched. It never guesses which transaction belongs to an older payment.
 Family payments now get the same review check as your own. For Fitr, Sure checks who
 you're paying for as well as the amount. If someone pays for one person in another tab,
 Sure asks you to review the group again before saving anything.
+
+## 10. Zakat settings have their own table
+
+### The problem
+
+All the Zakat settings lived on the `User` model: about 25 `zakat_*` methods reading and
+writing a JSON `preferences` field. The database had no columns, types or defaults for
+them, and `User` kept growing with code that had nothing to do with users.
+
+### What I did
+
+I moved the settings into a new `zakat_profiles` table with one `ZakatProfile` row per
+user. Each setting now has its own column, type and default, and the model checks the
+values. `User` keeps three short methods: `zakat_settings`, `zakat_tracking` and
+`zakat_accounts`. The scholar questions moved into the profile too, so nothing calls
+`User`'s private preference-locking method anymore.
+
+A user without a row reads the defaults, and the row is created the first time a setting
+is saved. Saves lock the row, so two tabs changing different settings don't overwrite each
+other. If two requests create the row at the same moment, the second one updates the row
+the first one created.
+
+The migration copies every user's existing values into the new table, removes them from
+`preferences`, and can be rolled back. I tested it on a copy of the old schema: up, then down.
+
+### Why this way
+
+A family member's Zakat follows the user's settings but has its own tracking.
+`ZakatDependant` answers the same two questions: `zakat_settings` returns the user's
+profile, and `zakat_tracking` returns the dependant itself. The calculator and tracker work
+the same way for both.
+
+## 11. The calculator is split into parts
+
+### The problem
+
+`Zakat::Calculator` was 791 lines. It handled cash, interest, debts, stocks, metals,
+crypto, livestock and crops, and its `pay_crop!` method also wrote to the database.
+
+### What I did
+
+Cash (with interest), debts, livestock and crops each got their own class under
+`Zakat::Calculator::` (`Cash`, `Debts`, `Livestock`, `Crops`). `Calculator` still adds
+everything up, and its public methods are unchanged, so nothing that uses it had to
+change. It is now about 600 lines. `line_items` was the most complex method in the code;
+it now looks up one small method per line.
+
+Recording a crop as paid is now a command of its own, `Zakat::PayCrop`, so working out
+the figures and saving a payment are separate.
+
+## 12. The page reads the figures, and a sync works them out
+
+### The problem
+
+Every visit to the Zakat page worked all the years out again and saved them. The page
+also reloads itself every 60 seconds, so it was writing to the database every minute
+while it was open. The controller's `show` action set more than 20 variables.
+
+### What I did
+
+- `Zakat::Refresh` works out the user's years, their herds' years and the years of the
+  people they look after.
+- `Zakat::RefreshJob` runs it after any account in the family syncs (a hook in
+  `Account::Syncer`), and once a day for everyone with Zakat on, so a year that ends
+  overnight shows as due.
+- Changing a Zakat setting, or which accounts belong to a family member, works the years
+  out again straight away. Saving what a stock is held for queues the job, because no
+  sync follows that change.
+- The page now only reads. It works the years out itself just once a day, on the first
+  visit, in case the daily job hasn't run yet. The 60-second refresh never writes.
+- Everything the page shows is built by a new `Zakat::Overview` class, so `show` is now
+  four lines.
+
+### Why this way
+
+Payment dialogs still work the years out before showing an amount, so you always pay
+against exact figures. Sure already syncs an account after you add or edit a
+transaction, so the hook catches manual changes as well as bank imports.
+
+## 13. Smaller fixes
+
+- The holdings page no longer queries the database from the template. The controller
+  loads the Zakat purpose of the holding.
+- The Zakat expense category takes its colour from Sure's category palette instead of a
+  hard-coded hex value.
+- The expense name and note ("Zakat: Local committee", "Zakat paid to Local committee")
+  are now translatable.
+- Failures that Zakat works around now go to Sure's debug log (`DebugLogEntry`) instead
+  of disappearing: a gold or silver price that can't be fetched or stored, a loan whose
+  instalment can't be read, a failed background refresh, and a failed scholar question
+  draft. A price failure that keeps happening is logged at most once every 10 minutes.
+
+Some inline `style` attributes are still in the Zakat views. They set a bar's width or a
+chart colour from the data, which a fixed class can't do. Sure's own layout does the same.
+
+### Before running this version
+
+Run the new migration once to move your settings into the new table:
+
+```
+bin/rails db:migrate
+```

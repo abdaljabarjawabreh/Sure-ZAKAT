@@ -21,6 +21,7 @@ class HoldingsController < ApplicationController
     # cleared.
     @lots_provider_cost = @lots.any? && @holding.provider_cost_position?
     @can_write_lots = Account.writable_by(Current.user).exists?(id: @holding.account_id)
+    @zakat_purpose = ZakatSecurityPurpose.for_holding(@holding) if Current.user.zakat_settings.enabled?
   end
 
   def update
@@ -48,7 +49,7 @@ class HoldingsController < ApplicationController
   # Why the stock is held, for Zakat, and what a long-term one owes.
   def update_zakat
     purpose = params.dig(:zakat, :purpose)
-    if Current.user.zakat_enabled? && ZakatSecurityPurpose::PURPOSES.include?(purpose)
+    if Current.user.zakat_settings.enabled? && ZakatSecurityPurpose::PURPOSES.include?(purpose)
       long_term = purpose == "long_term"
       record = ZakatSecurityPurpose.find_or_initialize_by(account: @holding.account, security: @holding.security)
       if record.update(
@@ -58,6 +59,8 @@ class HoldingsController < ApplicationController
         company_pays: long_term && ActiveModel::Type::Boolean.new.cast(params.dig(:zakat, :company_pays)) == true
       )
         flash[:notice] = t("zakat.holding_zakat_saved")
+        # What a stock is held for changes what counts; no sync follows this change.
+        Zakat::RefreshJob.perform_later(Current.family.id)
       else
         flash[:alert] = record.errors.full_messages.to_sentence
       end

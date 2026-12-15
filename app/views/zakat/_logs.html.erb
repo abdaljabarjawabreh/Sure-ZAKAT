@@ -1,7 +1,7 @@
 <%# locals: (payments:, kind_payments:, fitr_payments:, insights:) %>
 <% if payments.empty? && kind_payments.empty? && fitr_payments.empty? %>
-  <%= render DS::EmptyState.new(icon: "history", title: t(".empty_title"), description: [ t(".empty_hint"), (t(".instalments") if Current.user.zakat_planning_enabled?) ].compact.join(" ")) do |empty| %>
-    <% if Current.user.zakat_planning_enabled? %>
+  <%= render DS::EmptyState.new(icon: "history", title: t(".empty_title"), description: [ t(".empty_hint"), (t(".instalments") if Current.user.zakat_settings.planning_enabled?) ].compact.join(" ")) do |empty| %>
+    <% if Current.user.zakat_settings.planning_enabled? %>
       <% empty.with_action do %>
         <%= render DS::Link.new(text: t(".view_payments"), href: zakat_path(tab: "payments"), variant: :outline) %>
       <% end %>

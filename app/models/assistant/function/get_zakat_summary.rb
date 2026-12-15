@@ -31,7 +31,7 @@ class Assistant::Function::GetZakatSummary < Assistant::Function
   end
 
   def call(_params = {})
-    return { error: "zakat_not_enabled", message: "Zakat is not turned on for this user. It can be enabled in Settings -> Preferences." } unless user.zakat_enabled?
+    return { error: "zakat_not_enabled", message: "Zakat is not turned on for this user. It can be enabled in Settings -> Preferences." } unless user.zakat_settings.enabled?
 
     calc = Zakat::Calculator.new(user)
     tracker = Zakat::Tracker.new(user, calculator: calc)
@@ -58,8 +58,8 @@ class Assistant::Function::GetZakatSummary < Assistant::Function
       paid_ahead: money(calc, tracker.advance_credit),
       planned_payments: user.zakat_payments.planned.order(:planned_on).map { |p| { date: p.planned_on, amount: Money.new(p.amount, p.currency).format, recipient: p.recipient } },
       animals: Zakat::HerdTracker.new(user, calculator: calc).cards.map { |c| herd_data(c) },
-      dependants: user.zakat_family_enabled? ? user.zakat_dependants.by_name.map { |d| dependant_data(calc, d) } : [],
-      zakat_al_fitr: (fitr_data(Zakat::Fitr.new(user)) if user.zakat_family_enabled?),
+      dependants: user.zakat_settings.family_enabled? ? user.zakat_dependants.by_name.map { |d| dependant_data(calc, d) } : [],
+      zakat_al_fitr: (fitr_data(Zakat::Fitr.new(user)) if user.zakat_settings.family_enabled?),
       crops_due: calc.harvests.map { |h| { kg: h.kg.to_f, irrigation: h.irrigation, due_kg: h.due_kg.to_f } }
     }
   end

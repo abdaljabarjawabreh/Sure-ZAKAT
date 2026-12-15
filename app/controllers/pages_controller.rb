@@ -297,7 +297,7 @@ class PagesController < ApplicationController
     def hidden_dashboard_section(key)
       return nil if key == "insights_feed" && !preview_features_enabled?
 
-      return nil if key == "zakat" && !Current.user.zakat_enabled?
+      return nil if key == "zakat" && !Current.user.zakat_settings.enabled?
 
       visible = case key
       when "investment_summary" then investment_summary_available?
@@ -354,7 +354,7 @@ class PagesController < ApplicationController
     # Only for users who turned Zakat on, like insights_feed for preview users.
     # Shown while a year is due or expected; below the nisab there is no amount.
     def zakat_section
-      return nil unless Current.user.zakat_enabled?
+      return nil unless Current.user.zakat_settings.enabled?
 
       summary = helpers.zakat_due_summary
       {

@@ -36,7 +36,7 @@ class Assistant::Function::SearchZakatWeb < Assistant::Function
   def call(params = {})
     return { error: "web_search_not_configured", message: "Web search is not set up. Tell the user to ask a scholar." } unless Zakat::WebSearch.configured?
 
-    madhhab = params["madhhab"].presence_in(Zakat::MADHHABS) || user.zakat_madhhab
+    madhhab = params["madhhab"].presence_in(Zakat::MADHHABS) || user.zakat_settings.madhhab
     result = Zakat::WebSearch.new(madhhab: madhhab).call(params["query"].to_s)
 
     {

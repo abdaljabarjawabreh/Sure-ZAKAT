@@ -1,6 +1,25 @@
 require "test_helper"
 
 class Account::SyncerTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
+  test "post-sync queues the Zakat years to be worked out again when someone in the family has Zakat on" do
+    account = accounts(:depository)
+    users(:family_admin).zakat_settings.update_preferences(enabled: true)
+
+    assert_enqueued_with(job: Zakat::RefreshJob, args: [ account.family_id ]) do
+      Account::Syncer.new(account).perform_post_sync
+    end
+  end
+
+  test "post-sync queues no Zakat work when nobody in the family has Zakat on" do
+    account = accounts(:depository)
+
+    assert_no_enqueued_jobs(only: Zakat::RefreshJob) do
+      Account::Syncer.new(account).perform_post_sync
+    end
+  end
+
   test "post-sync auto matches only transfers touching the synced account" do
     account = accounts(:depository)
 

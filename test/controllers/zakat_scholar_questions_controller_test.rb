@@ -3,7 +3,7 @@ require "test_helper"
 class ZakatScholarQuestionsControllerTest < ActionDispatch::IntegrationTest
   setup do
     sign_in @user = users(:family_admin)
-    @user.update_zakat_preferences(enabled: true, madhhab: "hanafi")
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: "hanafi")
   end
 
   test "the Zakat page shows the button" do
@@ -45,7 +45,7 @@ class ZakatScholarQuestionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "off until Zakat is turned on" do
-    @user.update_zakat_preferences(enabled: false)
+    @user.zakat_settings.update_preferences(enabled: false)
     get new_zakat_scholar_question_path
     assert_redirected_to settings_preferences_path
   end

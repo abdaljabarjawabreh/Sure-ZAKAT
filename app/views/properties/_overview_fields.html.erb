@@ -36,7 +36,7 @@
                 { include_blank: t(".cost_tag_prompt"), label: t(".cost_tag_label") } %>
     <p class="text-xs text-secondary"><%= t(".cost_tag_hint") %></p>
 
-    <% if Current.user.zakat_enabled? %>
+    <% if Current.user.zakat_settings.enabled? %>
       <%= render "shared/zakat_purpose_fields", form: property_form %>
     <% end %>
   <% end %>

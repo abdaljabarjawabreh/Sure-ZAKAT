@@ -52,12 +52,12 @@ class Zakat::TrackerTest < ActiveSupport::TestCase
     @user = users(:family_admin)
     @user.zakat_cycles.destroy_all
     @today = Date.current
-    @user.update_zakat_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
+    @user.zakat_settings.update_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
   end
 
   def track(madhhab, wealth_by_offset, default: 0, trade: {})
-    @user.update_zakat_preferences(enabled: true, madhhab: madhhab)
-    @user.update_zakat_evaluated_on(@today - 20)
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: madhhab)
+    @user.zakat_tracking.update_evaluated_on(@today - 20)
     by_date = wealth_by_offset.transform_keys { |offset| @today + offset }
     trade_by_date = trade.transform_keys { |offset| @today + offset }.transform_values(&:to_d)
     Zakat::WealthHistory.stubs(:new).returns(FakeHistory.new(by_date, default.to_d, trade_by_date: trade_by_date))
@@ -193,7 +193,7 @@ class Zakat::TrackerTest < ActiveSupport::TestCase
     track("hanafi", (-12..0).to_h { |o| [ o, 5000 ] })
     @calculator.accounts = [ account ]
     tracker = Zakat::Tracker.new(@user.reload, calculator: @calculator)
-    @user.update_zakat_tracking(evaluated_on: @today - 20, tracked_from: @today - 12, fingerprint: nil)
+    @user.zakat_tracking.update_tracking(evaluated_on: @today - 20, tracked_from: @today - 12, fingerprint: nil)
     @user.zakat_cycles.destroy_all
     tracker.refresh!
 
@@ -268,17 +268,17 @@ class Zakat::TrackerTest < ActiveSupport::TestCase
   test "changing a choice works the unpaid years out again, changing the calendar does not" do
     wealth = (-12..0).to_h { |o| [ o, o < -5 ? 100 : 5000 ] }.merge((-12..-9).to_h { |o| [ o, 5000 ] })
     track("hanafi", wealth)
-    @user.update_zakat_tracking(evaluated_on: @today - 20, tracked_from: @today - 12, fingerprint: nil)
+    @user.zakat_tracking.update_tracking(evaluated_on: @today - 20, tracked_from: @today - 12, fingerprint: nil)
     @user.zakat_cycles.destroy_all
     Zakat::Tracker.new(@user, calculator: @calculator).refresh!
     assert_equal [ @today - 12, @today - 2 ], @user.zakat_cycles.order(:started_on).map(&:started_on), "a dip does not break a Hanafi year"
 
-    @user.update_zakat_preferences(calendar: "gregorian")
+    @user.zakat_settings.update_preferences(calendar: "gregorian")
     ids = @user.zakat_cycles.ids
     Zakat::Tracker.new(@user, calculator: @calculator).refresh!
     assert_equal ids, @user.zakat_cycles.ids
 
-    @user.update_zakat_preferences(madhhab: "hanbali")
+    @user.zakat_settings.update_preferences(madhhab: "hanbali")
     Zakat::Tracker.new(@user, calculator: FakeCalculator.new("hanbali")).refresh!
     assert_equal [ @today - 5 ], @user.zakat_cycles.open.map(&:started_on), "the dip breaks it for the others"
   end

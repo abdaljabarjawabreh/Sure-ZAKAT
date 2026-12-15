@@ -191,7 +191,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "Zakat due is its own dashboard section, first, and not inside the balance sheet" do
-    @user.update_zakat_preferences(enabled: true)
+    @user.zakat_settings.update_preferences(enabled: true)
     Zakat::Tracker.any_instance.stubs(:open_cycle).returns(stub(due?: true, ends_on: Date.current))
     Zakat::Tracker.any_instance.stubs(:remaining_due).returns(1234.to_d)
 
@@ -204,7 +204,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "the Zakat section shows what is still to pay, to the cent, not the amount before payments" do
-    @user.update_zakat_preferences(enabled: true)
+    @user.zakat_settings.update_preferences(enabled: true)
     Zakat::Tracker.any_instance.stubs(:open_cycle).returns(stub(due?: true, ends_on: Date.current))
     Zakat::Tracker.any_instance.stubs(:due_amount).returns(250.to_d)
     Zakat::Tracker.any_instance.stubs(:remaining_due).returns(BigDecimal("150.50"))
@@ -216,7 +216,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "an estimate for a running year is reduced by Zakat paid ahead" do
-    @user.update_zakat_preferences(enabled: true)
+    @user.zakat_settings.update_preferences(enabled: true)
     Zakat::Tracker.any_instance.stubs(:open_cycle).returns(stub(due?: false, ends_on: Date.current + 30))
     Zakat::Tracker.any_instance.stubs(:expected_on).returns(250.to_d)
     Zakat::Tracker.any_instance.stubs(:advance_credit).returns(100.to_d)
@@ -227,25 +227,25 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "the Zakat section is left out when Zakat is off or nothing is due" do
-    @user.update_zakat_preferences(enabled: false)
+    @user.zakat_settings.update_preferences(enabled: false)
     get root_path
     assert_select "section[data-section-key='zakat']", count: 0
 
-    @user.update_zakat_preferences(enabled: true)
+    @user.zakat_settings.update_preferences(enabled: true)
     Zakat::Tracker.any_instance.stubs(:open_cycle).returns(nil)
     get root_path
     assert_select "section[data-section-key='zakat']", count: 0
   end
 
   test "a hidden Zakat section skips the Zakat figures and is offered back only while Zakat is on" do
-    @user.update_zakat_preferences(enabled: true)
+    @user.zakat_settings.update_preferences(enabled: true)
     @user.update_dashboard_section_hidden("zakat", true)
     Zakat::Tracker.expects(:new).never
 
     get root_path(customize: true)
     assert_select "form[action='#{dashboard_section_hidden_path("zakat")}']"
 
-    @user.update_zakat_preferences(enabled: false)
+    @user.zakat_settings.update_preferences(enabled: false)
     get root_path(customize: true)
     assert_select "form[action='#{dashboard_section_hidden_path("zakat")}']", count: 0
   end

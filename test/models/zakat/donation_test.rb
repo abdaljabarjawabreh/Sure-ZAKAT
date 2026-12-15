@@ -5,8 +5,8 @@ class Zakat::DonationTest < ActiveSupport::TestCase
     @user = users(:family_admin)
     @family = @user.family
     @recipient = "Local committee"
-    @user.update_zakat_preferences(enabled: true, madhhab: "hanafi", nisab_basis: "silver", silver_price_override: "1")
-    @user.update_zakat_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: "hanafi", nisab_basis: "silver", silver_price_override: "1")
+    @user.zakat_settings.update_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
     @user.zakat_cycles.destroy_all
     @family.accounts.destroy_all
     @account = @family.accounts.create!(name: "Bank", balance: 10_000, currency: @family.currency, accountable: Depository.new, owner: @user)
@@ -155,7 +155,7 @@ class Zakat::DonationTest < ActiveSupport::TestCase
 
   test "an early year becoming due is not recorded even when the total is the same" do
     @cycle.update!(status: "active", matured_on: nil, matured_net: nil, lot_net: 10_000, ends_on: Date.current + 10)
-    @user.update_zakat_evaluated_on(Date.current)
+    @user.zakat_tracking.update_evaluated_on(Date.current)
     early = review_token
     @cycle.update!(status: "due", matured_on: Date.current, matured_net: 10_000, ends_on: Date.current)
 

@@ -8,8 +8,8 @@ module ZakatHelper
   # is one keeps its kind.
   def zakat_categories_for(user, asset)
     hidden = []
-    hidden += Zakat::LIVESTOCK_CATEGORIES unless user.zakat_livestock_enabled?
-    hidden << "crops" unless user.zakat_crops_enabled?
+    hidden += Zakat::LIVESTOCK_CATEGORIES unless user.zakat_settings.livestock_enabled?
+    hidden << "crops" unless user.zakat_settings.crops_enabled?
     Zakat::OTHER_ASSET_CATEGORIES - (hidden - [ asset&.zakat_category ])
   end
 

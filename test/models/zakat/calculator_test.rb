@@ -6,8 +6,8 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
     @family = @user.family
     @family.accounts.destroy_all
     @user.zakat_cycles.destroy_all
-    @user.update_zakat_preferences(enabled: true, madhhab: "hanbali", nisab_basis: "silver", silver_price_override: "1")
-    @user.update_zakat_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: "hanbali", nisab_basis: "silver", silver_price_override: "1")
+    @user.zakat_settings.update_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
   end
 
   test "wealth exactly at the nisab reaches it" do
@@ -33,7 +33,7 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
   end
 
   test "the Gregorian calendar uses its own year and rate" do
-    @user.update_zakat_preferences(calendar: "gregorian")
+    @user.zakat_settings.update_preferences(calendar: "gregorian")
     cash(10_000)
     assert_equal 365, calc.hawl_days
     assert_equal BigDecimal("257.7"), calc.money_due
@@ -65,14 +65,14 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
 
   test "without a metal price there is no nisab and nothing is due" do
     Zakat::MetalPrice.stubs(:per_gram).returns(nil)
-    @user.update_zakat_preferences(silver_price_override: "")
+    @user.zakat_settings.update_preferences(silver_price_override: "")
     cash(10_000)
     assert_nil calc.nisab
     assert_equal 0, calc.money_due
   end
 
   test "the Shafi'i school does not take debts off" do
-    @user.update_zakat_preferences(madhhab: "shafii")
+    @user.zakat_settings.update_preferences(madhhab: "shafii")
     cash(1_000)
     debt(500)
     assert_equal 1_000, calc.net_wealth
@@ -90,7 +90,7 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
     metal("gold", 3_000)
     metal("silver", 700)
     Zakat::MADHHABS.each do |madhhab|
-      @user.update_zakat_preferences(madhhab: madhhab)
+      @user.zakat_settings.update_preferences(madhhab: madhhab)
       assert_equal 3_700, calc.net_wealth, madhhab
     end
   end
@@ -98,7 +98,7 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
   test "worn jewellery counts only in the Hanafi school" do
     metal("jewellery", 3_000)
     { "hanafi" => 3_000, "maliki" => 0, "shafii" => 0, "hanbali" => 0 }.each do |madhhab, expected|
-      @user.update_zakat_preferences(madhhab: madhhab)
+      @user.zakat_settings.update_preferences(madhhab: madhhab)
       assert_equal expected, calc.net_wealth, madhhab
     end
   end
@@ -115,7 +115,7 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
     metal("gold", 5_000)
     metal("silver", 1_500)
     { "shafii" => 1_500, "hanafi" => 6_500 }.each do |madhhab, expected|
-      @user.update_zakat_preferences(madhhab: madhhab)
+      @user.zakat_settings.update_preferences(madhhab: madhhab)
       assert_equal expected, calc.net_wealth, madhhab
     end
   end
@@ -125,7 +125,7 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
     gold = metal("gold", 4_250)
     metal("silver", 595)
     %w[maliki hanbali].each do |madhhab|
-      @user.update_zakat_preferences(madhhab: madhhab)
+      @user.zakat_settings.update_preferences(madhhab: madhhab)
       assert_equal 4_845, calc.net_wealth, "#{madhhab}: half and half"
 
       gold.update!(balance: 3_825)
@@ -139,18 +139,18 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
     metal("gold", 5_000)
     cash(600)
     %w[shafii maliki hanbali].each do |madhhab|
-      @user.update_zakat_preferences(madhhab: madhhab)
+      @user.zakat_settings.update_preferences(madhhab: madhhab)
       assert_equal 5_600, calc.net_wealth, madhhab
     end
   end
 
   test "half a gold nisab and half a silver nisab are due even when gold sets the nisab" do
     combining_setup
-    @user.update_zakat_preferences(nisab_basis: "gold")
+    @user.zakat_settings.update_preferences(nisab_basis: "gold")
     gold = metal("gold", 4_250)
     metal("silver", 595)
     %w[maliki hanbali].each do |madhhab|
-      @user.update_zakat_preferences(madhhab: madhhab)
+      @user.zakat_settings.update_preferences(madhhab: madhhab)
       assert calc.nisab_reached?, madhhab
       assert_equal 4_845, calc.threshold, madhhab
       assert_equal BigDecimal("121.12"), calc.money_due, madhhab
@@ -259,10 +259,10 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
   test "two harvests of the same weight on different dates both owe" do
     farm = @family.accounts.create!(name: "Wheat", balance: 0, currency: @family.currency, owner: @user,
                                     accountable: OtherAsset.new(zakat_category: "crops", zakat_quantity: 1_000, zakat_irrigation: "rain", zakat_harvested_on: Date.current - 200))
-    first = calc.pay_crop!(farm.id)
+    first = Zakat::PayCrop.call(@user, farm.id)
 
     farm.accountable.update!(zakat_harvested_on: Date.current)
-    second = calc.pay_crop!(farm.id)
+    second = Zakat::PayCrop.call(@user, farm.id)
 
     assert_equal [ Date.current - 200, Date.current ], [ first.harvested_on, second.harvested_on ]
     assert_equal [ 100, 100 ], [ first.kilos, second.kilos ]
@@ -271,7 +271,7 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
   test "paying a crop is kept per harvest" do
     farm = @family.accounts.create!(name: "Wheat", balance: 0, currency: @family.currency, owner: @user,
                                     accountable: OtherAsset.new(zakat_category: "crops", zakat_quantity: 1_000, zakat_irrigation: "rain", zakat_harvested_on: Date.current))
-    payment = calc.pay_crop!(farm.id)
+    payment = Zakat::PayCrop.call(@user, farm.id)
 
     assert_equal 100, payment.kilos
     assert_equal farm.id, payment.account_id
@@ -305,7 +305,7 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
   private
     # Gold nisab 8,500 and silver nisab 1,190.
     def combining_setup
-      @user.update_zakat_preferences(nisab_basis: "lowest", gold_price_override: "100", silver_price_override: "2")
+      @user.zakat_settings.update_preferences(nisab_basis: "lowest", gold_price_override: "100", silver_price_override: "2")
     end
 
     def metal(category, amount)

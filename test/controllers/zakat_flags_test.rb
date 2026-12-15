@@ -7,11 +7,11 @@ class ZakatFlagsTest < ActionDispatch::IntegrationTest
     @family = @user.family
     @family.accounts.destroy_all
     @user.zakat_cycles.destroy_all
-    @user.update_zakat_preferences(enabled: true, madhhab: "hanafi", nisab_basis: "silver", silver_price_override: "1")
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: "hanafi", nisab_basis: "silver", silver_price_override: "1")
   end
 
   test "every flag is off until turned on" do
-    Zakat::FLAGS.each { |flag| assert_not @user.public_send(:"zakat_#{flag}_enabled?"), flag }
+    Zakat::FLAGS.each { |flag| assert_not @user.zakat_settings.flag_enabled?(flag), flag }
   end
 
   test "family" do
@@ -65,11 +65,11 @@ class ZakatFlagsTest < ActionDispatch::IntegrationTest
   end
 
   test "reminders" do
-    toggled(:reminders) { |on| assert_equal on, @user.reload.zakat_reminders_enabled? }
+    toggled(:reminders) { |on| assert_equal on, @user.reload.zakat_settings.reminders_enabled? }
   end
 
   test "a person with records is archived, not removed" do
-    @user.update_zakat_preferences(family_enabled: true)
+    @user.zakat_settings.update_preferences(family_enabled: true)
     person = @user.zakat_dependants.create!(name: "Kid", relation: "child")
     person.zakat_payments.create!(status: "paid", amount: 5, currency: @family.currency, paid_on: Date.current)
 

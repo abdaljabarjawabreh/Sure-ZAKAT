@@ -12,7 +12,7 @@ class Zakat::DonationConcurrencyTest < ActiveSupport::TestCase
       email: "zakat-race-#{SecureRandom.hex(4)}@example.com", password: user_password_test,
       first_name: "Zakat", last_name: "Race", role: :admin, onboarded_at: Time.current
     )
-    @user.update_zakat_preferences(enabled: true, madhhab: "hanafi", nisab_basis: "silver", silver_price_override: "1")
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: "hanafi", nisab_basis: "silver", silver_price_override: "1")
     @account = @family.accounts.create!(name: "Bank", balance: 10_000, currency: "USD", accountable: Depository.new, owner: @user)
     @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri",
                                status: "due", matured_on: Date.current, matured_net: 10_000)
@@ -56,7 +56,7 @@ class Zakat::DonationConcurrencyTest < ActiveSupport::TestCase
   end
 
   test "two simultaneous corrections cannot subtract one Fitr share twice" do
-    @user.update_zakat_preferences(fitr_staple: "wheat", fitr_price_per_kg: "8")
+    @user.zakat_settings.update_preferences(fitr_staple: "wheat", fitr_price_per_kg: "8")
     @user.zakat_dependants.create!(name: "Sara", relation: "child")
     expense = Zakat::PaymentExpense.new(user: @user, account_id: @account.id, currency: "USD")
     Zakat::Fitr.new(@user).pay! { expense.record!(amount: 26, recipient: "Charity") }

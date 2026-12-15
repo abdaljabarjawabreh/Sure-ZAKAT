@@ -10,7 +10,7 @@ class Zakat::RulesVectorsTest < ActiveSupport::TestCase
     @user = users(:family_admin)
     @family = @user.family
     reset
-    @user.update_zakat_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
+    @user.zakat_settings.update_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
   end
 
   test "vector 01: debt as large as the cash" do
@@ -277,7 +277,7 @@ class Zakat::RulesVectorsTest < ActiveSupport::TestCase
       prefs(enabled: true, nisab_basis: "silver", silver_price_override: "33", gold_price_override: "100000")
     end
 
-    def prefs(changes) = @user.reload.update_zakat_preferences(changes)
+    def prefs(changes) = @user.reload.zakat_settings.update_preferences(changes)
 
     def calculator = Zakat::Calculator.new(@user.reload)
 
@@ -317,7 +317,7 @@ class Zakat::RulesVectorsTest < ActiveSupport::TestCase
       reset
       prefs(madhhab: school)
       savings = cash(steps.values.last)
-      @user.update_zakat_evaluated_on(Date.current - 360)
+      @user.zakat_tracking.update_evaluated_on(Date.current - 360)
       (-360..-1).each do |offset|
         amount = steps.select { |from, _| offset >= from }.values.last
         savings.balances.create!(date: Date.current + offset, balance: amount, cash_balance: amount, currency: savings.currency,

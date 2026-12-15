@@ -69,6 +69,8 @@ class ZakatDependantsController < ApplicationController
     def save_with_accounts(form, message)
       if @dependant.save
         @dependant.assign_accounts(params.dig(:zakat_dependant, :account_ids))
+        # Moving accounts between people changes whose wealth they count in.
+        Zakat::Refresh.call(Current.user)
         redirect_to zakat_path(tab: "family"), notice: message
       else
         render form, status: :unprocessable_entity

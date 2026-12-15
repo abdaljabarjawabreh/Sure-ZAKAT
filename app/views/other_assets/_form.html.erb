@@ -1,7 +1,7 @@
 <%# locals: (account:, url:) %>
 
 <%= render "accounts/form", account: account, url: url do |form| %>
-  <% if Current.user.zakat_enabled? %>
+  <% if Current.user.zakat_settings.enabled? %>
     <%= render "shared/ruler", classes: "my-4" %>
 
     <%= form.fields_for :accountable do |asset_form| %>
