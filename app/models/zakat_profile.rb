@@ -53,7 +53,7 @@ class ZakatProfile < ApplicationRecord
   # --- Tracking: where judging the user's daily wealth has reached ---
 
   def update_tracking(evaluated_on:, tracked_from:, fingerprint:)
-    persist { |profile| profile.assign_attributes(evaluated_on:, tracked_from:, history_fingerprint: fingerprint) }
+    persist { |profile| profile.assign_attributes(evaluated_on:, evaluated_at: Time.current, tracked_from:, history_fingerprint: fingerprint) }
   end
 
   def update_evaluated_on(date) = persist { |profile| profile.evaluated_on = date }

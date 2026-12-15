@@ -158,7 +158,8 @@ Businesses, a minor's or ward's money, joint ownership shares, collecting a Hana
 | --- | --- |
 | A replay matches a recorded payment to the year with the same start date; if the history moved that date, it closes the year of the same kind (due, or running for an early payment) that started nearest, and logs it for support | Record which year each payment settled (payment allocations) |
 | Past balances in another currency use the stored rate of that day, or the last one before it; a day before any stored rate uses today's rate | Fetch missing past rates in the background |
-| The page shows the years as `Zakat::RefreshJob` last worked them out (after an account sync, a stock's purpose being saved, and once a day), and does not say when that was | Show when the figures were last worked out |
+| The page and payment dialogs show the years as `Zakat::RefreshJob` last worked them out (after an account sync, a stock's purpose being saved, a setting changed, and once a day); figures from before today show "Bringing the figures up to date" until the queued job finishes | None; recording a payment always checks the figures again under a lock |
+| A metal price that changes during the day is used from the next refresh | Queue the refresh when a new price is stored |
 | A debt against a harvest is not measured: any debt owed raises "needs a scholar" | Ask which debts relate to the harvest |
 | Crops entered before the harvest date was asked for take the day they were entered | The user corrects the date |
 | Animals entered before grazing was asked are not counted until the user answers (the card says "needs a scholar") | The user answers once per entry |
@@ -170,7 +171,6 @@ Businesses, a minor's or ward's money, joint ownership shares, collecting a Hana
 | Maliki: a property with no type is taken to be the home | Ask for the type |
 | Interest is recognised by a fixed word list; other wordings are missed, and a match cannot be overruled one by one | Let the user mark transactions |
 | A recalculation that lowers a due amount without removing the year is not announced | Show what changed |
-| The dashboard shows the years as last evaluated | Show the date, or refresh |
 | Rules not reviewed by a scholar | Scholar review of the rules and the assumptions above |
 
 ## How the code is organised

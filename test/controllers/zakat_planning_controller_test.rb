@@ -264,6 +264,7 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
   test "a changed dependant balance requires a fresh review" do
     person = @user.zakat_dependants.create!(name: "Sara", relation: "spouse")
     @cash.update!(zakat_dependant: person)
+    refresh
     get record_zakat_path(kind: "dependant", key: person.id)
     review = token
     @cash.update!(balance: 9000)
@@ -282,6 +283,7 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
 
   test "gives animals in parts" do
     account("Flock", 0, OtherAsset.new(zakat_category: "sheep", zakat_grazing_status: "grazing", zakat_quantity: 130, zakat_held_since: Date.current - 400))
+    refresh
     get zakat_path
     assert_select "[data-testid=zakat-herd-sheep]" do
       assert_select "[data-testid=herd-obligation]", /2 sheep or goats/
@@ -328,6 +330,7 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "the Pay Zakat button opens its dialog" do
+    refresh
     get zakat_path
     assert_select "a[data-turbo-frame=modal][href=?]", donation_zakat_path
     get donation_zakat_path
@@ -441,6 +444,9 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+    # As Zakat::RefreshJob does after an account sync.
+    def refresh = Zakat::Refresh.call(@user)
+
     def token(name = "review_token")
       css_select("input[name=#{name}]").first["value"]
     end

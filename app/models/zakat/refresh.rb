@@ -2,11 +2,14 @@
 # years, their herds' years and the years of the people they look after.
 #
 # Runs in Zakat::RefreshJob after an account sync and once a day, and right
-# after a setting that changes what counts is saved. The Zakat page only reads
-# what is stored; it refreshes itself only when the years were last brought up
-# to date before today (see .behind?).
+# after a request that changes what counts (a setting, a payment, accounts given
+# to a family member). Pages and dialogs only read what is stored: when it was
+# last worked out before today they queue the job (.later) instead.
 class Zakat::Refresh
   def self.call(user) = new(user).call
+
+  # Queues the job for the user's family; the job runs once at a time per family.
+  def self.later(user) = Zakat::RefreshJob.perform_later(user.family_id)
 
   # Whether the user's years were last worked out before today, or never.
   def self.behind?(user)

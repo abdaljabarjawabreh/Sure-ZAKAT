@@ -6,11 +6,11 @@ class ZakatController < ApplicationController
 
   require_zakat_flag :planning, only: %i[scenario calendar]
 
-  # Reads the figures; they are worked out again after each account sync (Zakat::RefreshJob).
-  # The page only does it itself for the first visit of the day, so a year that ended
-  # overnight is shown as due even before the daily run.
+  # Only reads the stored figures; Zakat::RefreshJob works them out after each account
+  # sync and each day. When they are from before today the job is queued, and the
+  # figures, which poll every minute, pick up its result.
   def show
-    Zakat::Refresh.call(Current.user) if Zakat::Refresh.behind?(Current.user)
+    refresh_later_if_behind
     warn_of_removed_years
     @overview = Zakat::Overview.new(Current.user, tab: params[:tab], scenario: scenario_params)
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.zakat"), nil ] ]
@@ -45,7 +45,7 @@ class ZakatController < ApplicationController
     return head(:not_found) unless @explanation.known?
 
     if @explanation.key == :money_due
-      Zakat::Refresh.call(Current.user) if Zakat::Refresh.behind?(Current.user)
+      refresh_later_if_behind
       @tracker = Zakat::Tracker.new(Current.user, calculator: @explanation.calculator)
     end
   end
@@ -58,7 +58,7 @@ class ZakatController < ApplicationController
 
   # The dates ahead as a file any calendar app can open.
   def calendar
-    Zakat::Refresh.call(Current.user) if Zakat::Refresh.behind?(Current.user)
+    refresh_later_if_behind
     tracker = Zakat::Tracker.new(Current.user)
     send_data Zakat::Schedule.new(Current.user, tracker: tracker).to_ical, filename: "zakat.ics", type: "text/calendar", disposition: "attachment"
   end
@@ -126,7 +126,6 @@ class ZakatController < ApplicationController
         tracker = person && !person.archived? && !person.exempt? && Zakat::Tracker.new(person)
         return unless tracker
 
-        tracker.refresh!
         review = Zakat::Payments::Review.new(person, tracker)
         @review_token = review.token
         @family_review = review
@@ -165,12 +164,13 @@ class ZakatController < ApplicationController
       end
     end
 
-    # What the payment dialog shows, worked out here and sealed in the token it sends back.
-    # `entered` is what the user had typed when the figures changed, so they keep it.
-    def prepare_payment_dialog(entered: {})
-      calculator = Zakat::Calculator.new(Current.user)
-      tracker = Zakat::Tracker.new(Current.user, calculator: calculator)
-      tracker.refresh!
+    # What the payment dialog shows, sealed in the token it sends back. Opening the dialog
+    # reads the stored years; recording checks them again under a lock. When that check
+    # found a change, `refresh` brings the stored years up to date so the dialog shown
+    # again matches. `entered` is what the user had typed, so they keep it.
+    def prepare_payment_dialog(entered: {}, refresh: false)
+      tracker = refresh ? Zakat::Refresh.call(Current.user) : Zakat::Tracker.new(Current.user)
+      calculator = tracker.calculator
       @review = Zakat::Payments::Review.new(Current.user, tracker)
       @review_token = @review.token
       @missing_currencies = calculator.unconverted_currencies
@@ -193,7 +193,7 @@ class ZakatController < ApplicationController
     # nothing was recorded. Shows the dialog again with the current figures and what was typed.
     def review_payment_again
       reviewed = Zakat::Payments::Review.reviewed(params[:review_token], Current.user)
-      prepare_payment_dialog(entered: { recipient: params[:recipient].to_s.strip.first(200), note: params[:note].to_s.strip.first(200), account_id: params[:account_id] })
+      prepare_payment_dialog(refresh: true, entered: { recipient: params[:recipient].to_s.strip.first(200), note: params[:note].to_s.strip.first(200), account_id: params[:account_id] })
       return redirect_to zakat_path, alert: t("zakat.pay.nothing_due") unless @payable.positive?
 
       @reviewed = reviewed
@@ -209,6 +209,10 @@ class ZakatController < ApplicationController
     end
 
     def flag?(name) = Current.user.zakat_settings.flag_enabled?(name)
+
+    def refresh_later_if_behind
+      Zakat::Refresh.later(Current.user) if Zakat::Refresh.behind?(Current.user)
+    end
 
     def scenario_params
       submitted = params[:scenario].is_a?(ActionController::Parameters) ? params[:scenario].permit(:spend, :receive, :sell, :price) : {}

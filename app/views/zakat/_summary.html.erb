@@ -28,6 +28,11 @@
         <div class="text-sm font-medium text-primary">
           <%= render "zakat/why_link", item: "money_due", text: t(".explain") %>
         </div>
+        <% if (worked_out = Current.user.zakat_settings.evaluated_at) %>
+          <p class="text-xs text-secondary" data-testid="zakat-worked-out">
+            <%= Zakat::Refresh.behind?(Current.user) ? t(".updating") : t(".worked_out", time: time_ago_in_words(worked_out)) %>
+          </p>
+        <% end %>
       </div>
 
       <div class="min-w-0 rounded-lg bg-container-inset p-4 space-y-3">

@@ -66,6 +66,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
 
   test "an eligible running year offers an explicitly early payment" do
     cash(10_000)
+    refresh
     get zakat_path
     assert_select "a[href=?]", donation_zakat_path, text: "Record early payment"
 
@@ -80,6 +81,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   test "a restricted running year shows the opening date instead of payment actions" do
     @user.zakat_settings.update_preferences(madhhab: "maliki")
     cash(10_000)
+    refresh
     get zakat_path
     assert_no_payment_actions
     opens_on = @user.zakat_cycles.open.sole.ends_on - 30
@@ -90,6 +92,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   test "credit covering the entire early amount hides the payment actions" do
     cash(10_000)
     @user.zakat_payments.create!(status: "paid", amount: 250, currency: @family.currency, paid_on: Date.current)
+    refresh
     get zakat_path
     assert_no_payment_actions
     assert_select "#zakat_summary", /credit covers this estimate/
@@ -151,16 +154,42 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "the first visit of a day works the years out" do
+  test "figures from before today queue the refresh and the page itself writes nothing" do
     cash(10_000)
     @user.zakat_tracking.update_evaluated_on(Date.current - 1)
 
-    get zakat_path
+    assert_enqueued_with(job: Zakat::RefreshJob, args: [ @family.id ]) do
+      get zakat_path
+    end
+    assert_response :success
+    assert_select "[data-testid=zakat-worked-out]", count: 0
+    assert_equal Date.current - 1, @user.reload.zakat_tracking.evaluated_on
+    assert_empty @user.zakat_cycles
+
+    perform_enqueued_jobs
     assert_equal Date.current, @user.reload.zakat_tracking.evaluated_on
+  end
+
+  test "the payment dialog only reads the stored years" do
+    cash(10_000)
+    refresh
+
+    Zakat::Tracker.any_instance.expects(:refresh!).never
+    get donation_zakat_path
+    assert_response :success
+  end
+
+  test "says when the figures were worked out" do
+    cash(10_000)
+    travel_to(1.hour.ago) { refresh }
+
+    get zakat_path
+    assert_select "[data-testid=zakat-worked-out]", text: "Worked out about 1 hour ago."
   end
 
   test "reaching the nisab starts a year" do
     cash(10_000)
+    refresh
     get zakat_path
     assert_response :success
     assert_equal %w[active], @user.zakat_cycles.pluck(:status)
@@ -168,7 +197,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
 
   test "paying closes the year and records the amount" do
     cash(10_000)
-    get zakat_path
+    refresh
     pay_in_cash
     assert_redirected_to zakat_path(tab: "logs")
     paid = @user.zakat_cycles.paid.sole
@@ -235,6 +264,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
       @user.zakat_cycles.destroy_all
       @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri",
                                  status: "due", matured_on: Date.current, matured_net: 10_000)
+      refresh
 
       token = review_token
       pay_in_cash(token)
@@ -309,6 +339,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
                                start_cash_balance: 10_000, start_non_cash_balance: 0)
     end
     @user.zakat_tracking.update_tracking(evaluated_on: Date.current - 380, tracked_from: Date.current - 380, fingerprint: nil)
+    refresh
     get zakat_path
     year = @user.zakat_cycles.where(status: "due").sole
     assert_nil flash[:alert]
@@ -346,6 +377,9 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
       assert_select "a[href=?]", donation_zakat_path, count: 0
       assert_select "a[href=?]", zakat_path(tab: "payments"), text: I18n.t("zakat.show.pay_in_parts"), count: 0
     end
+
+    # As Zakat::RefreshJob does after an account sync.
+    def refresh = Zakat::Refresh.call(@user)
 
     def cash(amount)
       @family.accounts.create!(name: "Cash", balance: amount, currency: @family.currency, accountable: Depository.new, owner: @user)

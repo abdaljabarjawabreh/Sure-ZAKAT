@@ -51,6 +51,8 @@ en:
         other: "%{count} completed years, starting with the year ending %{date}"
       advance: "%{amount} in unused payment credit"
       explain: How was this calculated?
+      worked_out: "Worked out %{time} ago."
+      updating: Bringing the figures up to date…
       estimate: Year-end estimate
       optional: "Nothing is due today. You can record %{amount} early."
       about_hawl: About Hawl

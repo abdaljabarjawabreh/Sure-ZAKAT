@@ -35,7 +35,8 @@ class ZakatHerdPaymentsController < ApplicationController
 
     def set_herd
       @tracker = Zakat::HerdTracker.new(Current.user)
-      @tracker.refresh!
+      # The form only reads; recording works the herd years out first.
+      @tracker.refresh! unless request.get?
       @year = Current.user.zakat_herd_years.find(params[:year_id])
       @choices = @tracker.choices(@year)
     end

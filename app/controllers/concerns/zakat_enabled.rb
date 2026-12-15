@@ -5,7 +5,10 @@ module ZakatEnabled
   included do
     before_action :require_zakat_enabled!
 
+    # Nothing was recorded. The stored years are brought up to date, so the dialog
+    # opened again shows the figures the next check expects.
     rescue_from Zakat::Payments::Review::Changed do
+      Zakat::Refresh.call(Current.user)
       tab = is_a?(ZakatPaymentsController) ? "payments" : "family"
       redirect_to zakat_path(tab: tab), alert: t("zakat.safety.changed")
     end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3484,6 +3484,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_120000) do
     t.jsonb "animal_prices", default: {}, null: false
     t.boolean "tour_seen", default: false, null: false
     t.date "evaluated_on"
+    t.datetime "evaluated_at"
     t.date "tracked_from"
     t.string "history_fingerprint"
     t.date "removed_years", default: [], null: false, array: true

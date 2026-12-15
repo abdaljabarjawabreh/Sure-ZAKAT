@@ -24,6 +24,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 14 | Exact history | Edits, past exchange rates and moved years are all handled |
 | 15 | One job per class | Valuation, assessment, Hawl and payment folders; enforced year statuses; calendar fix |
 | 16 | One rate for a year everywhere | The forecast, payment, what-if, rate label, "Why" page and assistant use the year's calendar |
+| 17 | Opening a page never writes | The page and payment dialogs only read; the background job works the years out and the page says when |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -283,8 +284,8 @@ while it was open. The controller's `show` action set more than 20 variables.
 
 ### Why this way
 
-Payment dialogs still work the years out before showing an amount, so you always pay
-against exact figures. Sure already syncs an account after you add or edit a
+Payment dialogs still worked the years out before showing an amount; section 17 moved
+that into the background job too. Sure already syncs an account after you add or edit a
 transaction, so the hook catches manual changes as well as bank imports.
 
 ## 13. Smaller fixes
@@ -389,9 +390,49 @@ rate in different ways: some from the year, some from the current setting.
 A test repeats the review's scenario: $10,000, Hanafi, a Hijri year running, then the
 calendar changed to Gregorian. The forecast, the payment and the what-if all show $250.
 
+## 17. Opening a page never writes
+
+### The problem
+
+A review pointed out that opening the Zakat page could still work all the years out and
+save them. It did so on the first visit of each day, and every payment dialog did it each
+time it opened. With many accounts, family members and years of history, that is slow,
+and a plain page view should not change financial records.
+
+### What I did
+
+- The Zakat page, the "Why" pages and the calendar download now only read. When the
+  stored figures are from before today, they queue `Zakat::RefreshJob` instead of working
+  the years out during the request. The figures already reload every minute, so they pick
+  up the job's result.
+- The payment dialogs (your Zakat, a family member, an instalment, animals) read the
+  stored years too. Recording a payment still works the years out again under a lock and
+  checks they match what you reviewed, exactly as before.
+- When that check finds the figures changed, nothing is recorded and the stored years are
+  brought up to date (in that POST request), so the dialog opened again shows the new
+  figures and the next check matches.
+- The summary card says when the figures were worked out ("Worked out 5 minutes ago"),
+  or "Bringing the figures up to date…" while the job is queued. This needs a new
+  `evaluated_at` column on `zakat_profiles`.
+
+### Why this way
+
+All the work now happens in one place, the background job, which runs after every account
+sync, after a Zakat setting changes, and once a day. Reads stay fast and never take a
+lock. Money is still safe because the only writes that matter, recording a payment, keep
+their locked recheck.
+
+### Tests
+
+- A page from before today queues the job, writes nothing, and the job then brings the
+  years up to date.
+- Opening the payment dialog never works the years out.
+- The card shows "Worked out about 1 hour ago." after a refresh an hour earlier.
+
 ## Before running this version
 
-Run the new migration once to move your settings into the new table:
+Run the new migrations once. They move your settings into the new table (section 10) and
+add the time the figures were last worked out (section 17):
 
 ```
 bin/rails db:migrate

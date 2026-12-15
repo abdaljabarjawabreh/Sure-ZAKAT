@@ -6,7 +6,6 @@ class ZakatPaymentsController < ApplicationController
   before_action :set_payment, only: %i[pay show destroy]
 
   def new
-    @tracker.refresh!
     amount = @tracker.remaining_due.positive? ? @tracker.remaining_due : nil
     @form = build_form(amount: amount, date: Date.current, status: params[:status].presence_in(ZakatPayment::STATUSES) || "paid")
   end
