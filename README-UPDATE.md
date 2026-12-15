@@ -276,7 +276,29 @@ transaction, so the hook catches manual changes as well as bank imports.
 Some inline `style` attributes are still in the Zakat views. They set a bar's width or a
 chart colour from the data, which a fixed class can't do. Sure's own layout does the same.
 
-### Before running this version
+## 14. Rebuilding the past is more exact
+
+A code review found three ways the rebuilt history could be wrong. Each has a test that
+fails without the fix.
+
+- **A change to past balances could go unnoticed.** Sure decides whether to work the
+  past out again by comparing a fingerprint of the daily balances. It used totals, so a
+  correction of +$100, −$200, +$100 on three days in a row kept the same fingerprint,
+  even though the middle day might fall below the nisab. The fingerprint is now a hash
+  of every balance in order, plus the exchange rates used, so any edit is noticed.
+- **Past balances in another currency used today's rate.** A euro account was converted
+  at today's rate for every past day, which can change the day the nisab was reached.
+  Each past day now uses the stored rate of that day, or the last one before it.
+  Rebuilding the past never calls the rate provider.
+- **A payment could close the wrong year.** When the history moved the start of a paid
+  year, the payment closed whichever due year came first. It now closes the year of the
+  same kind (due, or running for an early payment) that started nearest, and Sure writes
+  that to the debug log so support can check it.
+
+The first time this version works your Zakat out, the new fingerprint won't match the old
+one, so your unpaid years are worked out once more. Recorded payments aren't changed.
+
+## Before running this version
 
 Run the new migration once to move your settings into the new table:
 

@@ -201,8 +201,9 @@ class Zakat::Calculator
 
   # [cash-like, other, trade goods]: the cash part includes debts (negative).
   # Trade goods are part of `other`.
-  def component_parts(account, balance, cash_balance)
-    rate = convert(1, account.currency)
+  # `rate` converts into the user's currency; today's rate when not given.
+  def component_parts(account, balance, cash_balance, rate: nil)
+    rate ||= convert(1, account.currency)
     held = other = trade = 0.to_d
     case account.accountable_type
     when "Depository"

@@ -55,6 +55,10 @@ class Zakat::TrackerTest < ActiveSupport::TestCase
     @user.zakat_settings.update_preferences(Zakat::FLAGS.to_h { |flag| [ :"#{flag}_enabled", true ] }.except(:reminders_enabled))
   end
 
+  def year(start_offset, status)
+    @user.zakat_cycles.create!(started_on: @today + start_offset, ends_on: @today + start_offset + 10, calendar: "hijri", status: status)
+  end
+
   def track(madhhab, wealth_by_offset, default: 0, trade: {})
     @user.zakat_settings.update_preferences(enabled: true, madhhab: madhhab)
     @user.zakat_tracking.update_evaluated_on(@today - 20)
@@ -185,6 +189,38 @@ class Zakat::TrackerTest < ActiveSupport::TestCase
     assert_equal 0, tracker.due_amount
     assert_equal 75, tracker.expected_amount
     assert_equal 75, tracker.payable_amount, "early payment is within the last month"
+  end
+
+  test "a payment whose year moved closes the nearest year of the same kind, and support is told" do
+    older = year(-60, "due")
+    nearer = year(-27, "due")
+    paid = ZakatCycle.new(user: @user, started_on: @today - 30, ends_on: @today - 20, paid_on: @today - 5, calendar: "hijri", status: "paid")
+
+    assert_difference -> { DebugLogEntry.where(source: "Zakat::Tracker#close_paid").count }, 1 do
+      left = Zakat::Tracker.new(@user, calculator: FakeCalculator.new("hanafi")).send(:close_paid, [ older, nearer ], [ paid ])
+      assert_equal [ older ], left
+    end
+    assert_not ZakatCycle.exists?(nearer.id)
+  end
+
+  test "an early payment whose year moved closes a running year, not a due one" do
+    due = year(-31, "due")
+    running = year(-35, "active")
+    paid = ZakatCycle.new(user: @user, started_on: @today - 30, ends_on: @today + 5, paid_on: @today - 2, calendar: "hijri", status: "paid")
+
+    left = Zakat::Tracker.new(@user, calculator: FakeCalculator.new("hanafi")).send(:close_paid, [ due, running ], [ paid ])
+
+    assert_equal [ due ], left
+  end
+
+  test "a payment closes the year with its start date without telling support" do
+    other = year(-40, "due")
+    same = year(-30, "due")
+    paid = ZakatCycle.new(user: @user, started_on: @today - 30, ends_on: @today - 20, paid_on: @today - 5, calendar: "hijri", status: "paid")
+
+    assert_no_difference -> { DebugLogEntry.count } do
+      assert_equal [ other ], Zakat::Tracker.new(@user, calculator: FakeCalculator.new("hanafi")).send(:close_paid, [ other, same ], [ paid ])
+    end
   end
 
   test "editing a past day works the unpaid years out again" do

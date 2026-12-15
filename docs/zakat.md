@@ -156,7 +156,8 @@ Businesses, a minor's or ward's money, joint ownership shares, collecting a Hana
 
 | Limitation | Planned fix |
 | --- | --- |
-| A replay matches a recorded payment to the year with the same start date; if that date moved, it closes the oldest due year instead | Store on the payment the id of the year it closed |
+| A replay matches a recorded payment to the year with the same start date; if the history moved that date, it closes the year of the same kind (due, or running for an early payment) that started nearest, and logs it for support | Record which year each payment settled (payment allocations) |
+| Past balances in another currency use the stored rate of that day, or the last one before it; a day before any stored rate uses today's rate | Fetch missing past rates in the background |
 | The page shows the years as `Zakat::RefreshJob` last worked them out (after an account sync, a stock's purpose being saved, and once a day), and does not say when that was | Show when the figures were last worked out |
 | A debt against a harvest is not measured: any debt owed raises "needs a scholar" | Ask which debts relate to the harvest |
 | Crops entered before the harvest date was asked for take the day they were entered | The user corrects the date |

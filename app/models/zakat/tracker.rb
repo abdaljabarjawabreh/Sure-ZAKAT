@@ -301,16 +301,38 @@ class Zakat::Tracker
       @reusable = nil
     end
 
-    # Takes out of a replay the years that a recorded payment closed.
+    # Takes out of a replay the years that a recorded payment closed. When the
+    # history moved the start of that year, the payment closes the year that
+    # started nearest to it, of the same kind (a due year for a payment made
+    # after the year ended, a running one for an early payment), and support
+    # is told which one it was.
     def close_paid(cycles, paid_today)
       paid_today.each do |payment|
-        match = cycles.find { |c| c.started_on == payment.started_on } || cycles.find(&:due?) || cycles.first
+        match = cycles.find { |c| c.started_on == payment.started_on } || nearest_year(cycles, payment)
         next unless match
 
+        report_moved_year(payment, match) if match.started_on != payment.started_on
         cycles -= [ match ]
         match.destroy!
       end
       cycles
+    end
+
+    def nearest_year(cycles, payment)
+      paid_early = payment.paid_on < payment.ends_on
+      cycles.min_by { |c| [ c.due? == paid_early ? 1 : 0, (c.started_on - payment.started_on).abs ] }
+    end
+
+    def report_moved_year(payment, year)
+      Zakat.capture_failure(
+        "A recorded Zakat payment closed the nearest year: the history moved the start of the year it paid",
+        source: "Zakat::Tracker#close_paid",
+        family: @user.family,
+        user: (@user if @user.is_a?(User)),
+        payment_id: payment.id,
+        paid_year_started_on: payment.started_on.iso8601,
+        closed_year_started_on: year.started_on.iso8601
+      )
     end
 
     def record_payment(recipient, parts)
