@@ -16,6 +16,21 @@ class Zakat::PlanningTest < ActiveSupport::TestCase
 
   # --- Payments -------------------------------------------------------------
 
+  test "a running year keeps its calendar's rate in the forecast, the payment and the what-if" do
+    cash(10_000)
+    started = Date.current - 30
+    year = @user.zakat_cycles.create!(started_on: started, ends_on: Zakat::Hijri.one_year_after(started), calendar: "hijri", status: "active")
+    @user.zakat_settings.update_preferences(calendar: "gregorian")
+    tracker = Zakat::Tracker.new(@user.reload)
+    what_if = scenario(tracker: tracker).result
+
+    assert_equal Zakat::MONEY_RATES.fetch("hijri"), tracker.money_rate
+    assert_equal 250, tracker.expected_on(year)
+    assert_equal 250, tracker.payable_amount
+    assert_equal 250, what_if.zakat_before
+    assert_equal 250, what_if.zakat_after
+  end
+
   test "a part payment leaves the year due and the rest closes it" do
     due_year(10_000)
     pay(100, recipient: "Local charity")

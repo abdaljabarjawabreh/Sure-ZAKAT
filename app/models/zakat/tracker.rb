@@ -158,8 +158,16 @@ class Zakat::Tracker
   # A year keeps the rate of the calendar it began on.
   def rate_for(cycle) = Zakat::MONEY_RATES.fetch(cycle.calendar)
 
-  # Zakat on `net` at the rate of the year's own calendar.
+  # Zakat on `net` at the rate of the year's own calendar. The forecast, the
+  # payment and the what-if all work a year's Zakat out through this.
   def amount_on(cycle, net) = calculator.round_down(net * rate_for(cycle))
+
+  # The rate Zakat on money is worked out at now: the rate of the open year
+  # shown, which keeps the calendar it began on, else the chosen calendar's.
+  def money_rate
+    cycle = open_cycle
+    cycle ? rate_for(cycle) : calculator.money_rate
+  end
 
   # Maliki and Shafi'i judge trade goods at the year end only, so a dip does
   # not break the year while trade goods are most of the wealth.

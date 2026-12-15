@@ -90,7 +90,7 @@ class Zakat::Scenario
 
       running.sum(0.to_d) do |cycle|
         base = after.net_wealth - @tracker.unpaid_before(cycle)
-        base < after.threshold ? 0.to_d : before.round_down(base * @tracker.rate_for(cycle))
+        base < after.threshold ? 0.to_d : @tracker.amount_on(cycle, base)
       end
     end
 
@@ -104,7 +104,7 @@ class Zakat::Scenario
         taken = [ cycle.lot_net.to_d, to_take ].min
         to_take -= taken
         base = [ cycle.lot_net.to_d - taken - @tracker.unpaid_before(cycle), 0.to_d ].max
-        before.round_down(base * @tracker.rate_for(cycle))
+        @tracker.amount_on(cycle, base)
       end
     end
 end

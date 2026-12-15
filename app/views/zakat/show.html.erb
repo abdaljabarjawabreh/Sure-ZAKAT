@@ -7,7 +7,7 @@
 <% cycle = @overview.cycle %>
 <% cycles = @overview.cycles %>
 <% school = calc.rules.madhhab || "none" %>
-<% rate_label = number_to_percentage(calc.money_rate * 100, precision: 3, strip_insignificant_zeros: true) %>
+<% rate_label = number_to_percentage(@overview.tracker.money_rate * 100, precision: 3, strip_insignificant_zeros: true) %>
 <% money = ->(amount, precision: 0) { format_money(Money.new(amount, currency), precision: precision) } %>
 
 <% tour = ->(key) { { tour_step: key, tour_title: t("zakat.tour.#{key}.title"), tour_body: t("zakat.tour.#{key}.body") } } %>

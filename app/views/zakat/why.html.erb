@@ -10,7 +10,7 @@
         <dl class="space-y-2">
           <%= render DS::DetailRow.new(label: t(".amount"), value: money.(why.amount), value_class: "font-medium privacy-sensitive") %>
           <% if why.zakat_share %>
-            <%= render DS::DetailRow.new(label: t(".share", rate: number_to_percentage(why.calculator.money_rate * 100, precision: 3, strip_insignificant_zeros: true)), value: money.(why.zakat_share), value_class: "privacy-sensitive") %>
+            <%= render DS::DetailRow.new(label: t(".share", rate: number_to_percentage(why.money_rate * 100, precision: 3, strip_insignificant_zeros: true)), value: money.(why.zakat_share), value_class: "privacy-sensitive") %>
           <% end %>
         </dl>
       <% end %>

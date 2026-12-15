@@ -23,6 +23,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 13 | Smaller fixes | No database lookups in templates, palette colour, translations, error logging |
 | 14 | Exact history | Edits, past exchange rates and moved years are all handled |
 | 15 | One job per class | Valuation, assessment, Hawl and payment folders; enforced year statuses; calendar fix |
+| 16 | One rate for a year everywhere | The forecast, payment, what-if, rate label, "Why" page and assistant use the year's calendar |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -366,6 +367,27 @@ Each step moved code without changing what it does, and the 648 Zakat tests chec
 step. The new tests cover the status rules and the calendar fix. A table recording which
 payment settled which year was also suggested; it changes how payments are stored, so I
 left it for later.
+
+## 16. One rate for a year, everywhere
+
+### The problem
+
+A year keeps the calendar it began on, and the Hijri and Gregorian years have different
+rates (2.5% and 2.577%). A review found that after switching from Hijri to Gregorian, a
+user with $10,000 saw $257.70 expected but $250.00 to pay. Different screens picked the
+rate in different ways: some from the year, some from the current setting.
+
+### What I did
+
+- The tracker now has one rule for the rate: the rate of the open year, which keeps its
+  calendar, or the chosen calendar's when no year is open (`Tracker#money_rate`).
+- A year's Zakat is always worked out through `Tracker#amount_on`, which uses that year's
+  rate. The forecast, the payment and the what-if all go through it.
+- The rate shown next to "Zakat on money" on the Zakat page, the share on the "Why" page,
+  and the rate the assistant reports now use the same rule.
+
+A test repeats the review's scenario: $10,000, Hanafi, a Hijri year running, then the
+calendar changed to Gregorian. The forecast, the payment and the what-if all show $250.
 
 ## Before running this version
 

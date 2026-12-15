@@ -73,6 +73,9 @@ class Zakat::Explanation
 
   def currency = calculator.currency
 
+  # The rate of the year now open, which keeps the calendar it began on.
+  def money_rate = Zakat::Tracker.new(@user, calculator: calculator).money_rate
+
   # The item itself when the line is about one, otherwise the line's name.
   def title = item&.name || I18n.t("zakat.why.#{key}.title")
 
@@ -92,7 +95,7 @@ class Zakat::Explanation
   def zakat_share
     return unless calculator.wealth_lines.any? { |line| line.key == key } && amount&.positive?
 
-    calculator.round_down(amount * calculator.money_rate)
+    calculator.round_down(amount * money_rate)
   end
 
   # Money owed to the user: how this one is treated.
