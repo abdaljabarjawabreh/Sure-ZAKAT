@@ -1,4 +1,12 @@
 module ZakatHelper
+  def zakat_display_money(currency, amount, precision: 0)
+    format_money(Money.new(amount, currency), precision: precision)
+  end
+
+  def zakat_tour_step(key)
+    { tour_step: key, tour_title: t("zakat.tour.#{key}.title"), tour_body: t("zakat.tour.#{key}.body") }
+  end
+
   # [["bint_labun", 2], ["hiqqa", 1]] in words.
   def zakat_animals(animals)
     animals.map { |animal, count| t("zakat.animals.#{animal}", count: count) }.to_sentence

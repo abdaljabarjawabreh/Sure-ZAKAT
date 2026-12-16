@@ -1,0 +1,61 @@
+<%# locals: (calc:, currency:) %>
+<%# Settings %>
+<%= render DS::Disclosure.new(variant: :card, body_class: "mt-4", data: zakat_tour_step("settings")) do |disclosure| %>
+  <% disclosure.with_summary_content do %>
+    <div class="flex items-center gap-2">
+      <%= icon "chevron-right", class: "group-open:rotate-90 motion-safe:transition-transform motion-safe:duration-150" %>
+      <%= icon "sliders-horizontal", size: "sm" %>
+      <span class="text-sm font-medium text-primary"><%= t("zakat.show.settings_title") %></span>
+    </div>
+  <% end %>
+
+  <p class="mb-4 text-sm text-secondary"><%= t("zakat.show.recalculates_note") %></p>
+
+  <%= styled_form_with scope: :zakat, url: zakat_path, method: :patch, class: "grid grid-cols-1 @2xl:grid-cols-3 gap-6", data: { controller: "auto-submit-form" } do |form| %>
+    <div class="space-y-4">
+      <h3 class="flex items-center gap-2 text-sm font-medium text-primary"><%= icon "scale", size: "sm" %><%= t("zakat.show.group_nisab") %></h3>
+      <%= form.select :nisab_basis,
+          Zakat::NISAB_BASES.map { |b| [ t("zakat.nisab_bases.#{b}"), b ] },
+          { label: t("zakat.show.nisab_basis"), selected: calc.nisab_basis },
+          { data: { auto_submit_form_target: "auto" } } %>
+      <% unless calc.rules.hanafi? %>
+        <%= form.select :gold_nisab_grams,
+            Zakat::GOLD_NISAB_OPTIONS.map { |g| [ t("zakat.gold_nisab_options.g#{g}"), g ] },
+            { label: t("zakat.show.gold_nisab_grams"), selected: Current.user.zakat_settings.gold_nisab_grams },
+            { data: { auto_submit_form_target: "auto" } } %>
+      <% end %>
+      <% %w[gold silver].each do |metal| %>
+        <%= form.number_field :"#{metal}_price_override",
+            label: t("zakat.show.price_override", metal: t("zakat.metals.#{metal}"), currency: currency),
+            placeholder: t("zakat.show.live_price"),
+            value: calc.metal_price_overridden?(metal) ? calc.metal_price_per_gram(metal) : nil,
+            step: "any", min: 0,
+            data: { auto_submit_form_target: "auto" } %>
+      <% end %>
+    </div>
+
+    <div class="space-y-4">
+      <h3 class="flex items-center gap-2 text-sm font-medium text-primary"><%= icon "calendar-clock", size: "sm" %><%= t("zakat.show.group_year") %></h3>
+      <%= form.select :calendar,
+          Zakat::CALENDARS.map { |c| [ t("zakat.calendars.#{c}", days: Zakat::HAWL_DAYS[c], rate: number_to_percentage(Zakat::MONEY_RATES[c] * 100, precision: 3, strip_insignificant_zeros: true)), c ] },
+          { label: t("zakat.show.calendar"), selected: calc.calendar },
+          { data: { auto_submit_form_target: "auto" } } %>
+    </div>
+
+    <div class="space-y-4">
+      <h3 class="flex items-center gap-2 text-sm font-medium text-primary"><%= icon "list-checks", size: "sm" %><%= t("zakat.show.group_rules") %></h3>
+      <%= form.select :debt_mode,
+          Zakat::DEBT_MODES.map { |m| [ t("zakat.debt_modes.#{m}"), m ] },
+          { label: t("zakat.show.debt_mode"), selected: Current.user.zakat_settings.debt_mode },
+          { data: { auto_submit_form_target: "auto" } } %>
+      <%= form.select :include_interest,
+          [ [ t("zakat.interest_options.leave_out"), false ], [ t("zakat.interest_options.include"), true ] ],
+          { label: t("zakat.show.include_interest"), selected: Current.user.zakat_settings.include_interest? },
+          { data: { auto_submit_form_target: "auto" } } %>
+      <%= form.select :crypto_status,
+          Zakat::CRYPTO_STATUSES.map { |c| [ t("zakat.crypto_options.#{c}"), c ] },
+          { label: t("zakat.show.crypto_status"), selected: Current.user.zakat_settings.crypto_status },
+          { data: { auto_submit_form_target: "auto" } } %>
+    </div>
+  <% end %>
+<% end %>

@@ -1,0 +1,48 @@
+<%# locals: (calc:, currency:) %>
+<%# Left out %>
+<% left_out = calc.exempt_items + calc.needs_scholar.reject { |n| n.reason == "receivable" } %>
+<% pending_owed = calc.receivables.reject { |r| r.treatment.mode == :yearly } %>
+<% if left_out.any? || pending_owed.any? %>
+  <%= render DS::Disclosure.new(variant: :card, body_class: "mt-3") do |disclosure| %>
+    <% disclosure.with_summary_content do %>
+      <div class="flex items-center gap-2">
+        <%= icon "chevron-right", class: "group-open:rotate-90 motion-safe:transition-transform motion-safe:duration-150" %>
+        <%= icon "eye-off", size: "sm" %>
+        <span class="text-sm font-medium text-primary"><%= t("zakat.show.left_out_title") %></span>
+        <%= render DS::Pill.new(label: (left_out.size + pending_owed.size).to_s, tone: :gray, marker: false) %>
+      </div>
+    <% end %>
+    <div class="space-y-3">
+      <% left_out.each do |item| %>
+        <%= render "zakat/due_row", icon: item.reason == "crypto" ? "bitcoin" : item.reason == "interest" ? "percent" : "gem",
+            label: "#{item.name}: #{t("zakat.notices.#{item.reason}")}", value: zakat_display_money(currency, item.amount),
+            why: item.reason == "receivable" ? "money_owed" : item.reason %>
+      <% end %>
+      <% if left_out.any? { |item| item.reason == "interest" } %>
+        <div class="space-y-1">
+          <p class="text-xs text-secondary"><%= t("zakat.show.interest_matched") %></p>
+          <% calc.interest_entries.first(10).each do |entry| %>
+            <%= render DS::DetailRow.new(label: "#{format_date(entry.date)}: #{entry.name}", value: zakat_display_money(currency, entry.amount, precision: 2), value_class: "privacy-sensitive") %>
+          <% end %>
+          <% if calc.interest_entries.size > 10 %>
+            <p class="text-xs text-secondary"><%= t("zakat.show.interest_more", count: calc.interest_entries.size - 10) %></p>
+          <% end %>
+        </div>
+      <% end %>
+      <% pending_owed.each do |owed| %>
+        <%= render "zakat/due_row", icon: "handshake",
+            label: "#{owed.account.name}: #{t("zakat.receivable_modes.#{owed.treatment.mode}", years: owed.years)}",
+            value: zakat_display_money(currency, owed.treatment.mode == :at_collection ? owed.collection_due : owed.amount),
+            why: "money_owed", why_account_id: owed.account.id %>
+      <% end %>
+    </div>
+    <% if calc.needs_scholar.any? %>
+      <div class="mt-3">
+        <%= render DS::Alert.new(message: t("zakat.show.needs_scholar_note"), variant: :warning) %>
+        <div class="mt-2">
+          <%= render DS::Link.new(text: t("zakat_scholar_questions.button"), icon: "book-open", href: new_zakat_scholar_question_path, variant: :outline, size: :sm, frame: :modal) %>
+        </div>
+      </div>
+    <% end %>
+  <% end %>
+<% end %>

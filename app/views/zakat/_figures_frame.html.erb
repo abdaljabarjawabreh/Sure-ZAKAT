@@ -1,0 +1,64 @@
+<%# locals: (overview:) %>
+<% calc = overview.calculator %>
+<% currency = calc.currency %>
+<% insights = overview.insights %>
+<% rate_label = number_to_percentage(overview.tracker.money_rate * 100, precision: 3, strip_insignificant_zeros: true) %>
+<%= turbo_frame_tag "zakat_figures", class: "block space-y-4", data: { controller: "polling", polling_url_value: zakat_path, polling_interval_value: 60_000 } do %>
+  <div class="grid grid-cols-1 @3xl:grid-cols-2 gap-4">
+    <%# From wealth to net %>
+    <%= render DS::Card.new(class: "gap-4", data: zakat_tour_step("wealth")) do %>
+      <div class="flex items-center justify-between gap-2">
+        <%= render "zakat/heading", icon: "wallet", title: t("zakat.show.wealth_title") %>
+        <%= render DS::Pill.new(label: calc.nisab_reached? ? t("zakat.show.nisab_reached") : t("zakat.show.nisab_not_reached"), tone: calc.nisab_reached? ? :green : :neutral) if calc.nisab && !overview.tracker.held? %>
+      </div>
+
+      <% if calc.unconverted_currencies.any? %>
+        <%= render DS::Alert.new(message: t("zakat.show.missing_rate", currencies: calc.unconverted_currencies.to_sentence), variant: :warning) %>
+      <% end %>
+
+      <div class="space-y-3">
+        <% insights.net_steps.each do |step| %>
+          <div class="space-y-1">
+            <div class="flex items-center justify-between gap-3 text-sm">
+              <span class="text-secondary">
+                <%= step[:key] == :total_wealth ? t("zakat.show.steps.total_wealth") : render("zakat/why_link", item: step[:key], text: t("zakat.show.steps.#{step[:key]}")) %>
+              </span>
+              <span class="font-medium text-primary privacy-sensitive"><%= format_money(Money.new(step[:amount], currency)) %></span>
+            </div>
+            <div class="h-1.5 w-full rounded-sm bg-surface-inset">
+              <div class="h-1.5 rounded-sm" style="width: <%= step[:percent] %>%; background-color: <%= step[:color] %>;"></div>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+
+    <%# Payment due %>
+    <%= render DS::Card.new(class: "gap-4", data: zakat_tour_step("due")) do %>
+      <%= render "zakat/heading", icon: "coins", title: t("zakat.show.due_title") %>
+      <div class="space-y-3">
+        <%= render "zakat/due_row", icon: "banknote", label: t("zakat.show.money_due", rate: rate_label), value: (overview.tracker.held? ? t("zakat.summary.paused") : format_money(Money.new(overview.remaining_due, currency))), why: "money_due" %>
+        <% overview.herds.each do |herd| %>
+          <%= render "zakat/due_row", icon: "paw-print",
+              label: t("zakat.show.herd_label", name: herd.name, category: t("zakat.categories.#{herd.category}"), count: herd.count),
+              value: herd.due? ? zakat_animals(herd.owed) : t("zakat.show.nothing_due"),
+              why: "livestock" %>
+        <% end %>
+        <% calc.harvests.each do |harvest| %>
+          <%= render "zakat/due_row", icon: "wheat",
+              label: t("zakat.show.harvest_label", name: harvest.account.name, kg: zakat_kilos(harvest.kg), irrigation: t("zakat.irrigations.#{harvest.irrigation}")),
+              value: harvest.debt_needs_scholar && harvest.owed? ? t("zakat.show.needs_scholar") : (harvest.due_kg.positive? ? t("zakat.show.kilos", kg: zakat_kilos(harvest.due_kg)) : t("zakat.show.nothing_due")),
+              note: [ (t("zakat.show.crop_disputed") if calc.rules.crop_disputed?(harvest.kg)),
+                      (t("zakat.show.crop_debt", kg: zakat_kilos(harvest.due_kg)) if harvest.debt_needs_scholar && harvest.owed?),
+                      (t("zakat.show.crop_no_nisab") if calc.rules.hanafi?) ].compact.join(" ").presence,
+              paid_on: harvest.payment&.paid_on,
+              pay_path: (record_zakat_path(kind: "crop", key: harvest.account.id) if harvest.owed?),
+              why: "crops" %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+
+  <%= render "zakat/metal_prices", calc: calc, currency: currency %>
+  <%= render "zakat/excluded_accounts", calc: calc, currency: currency %>
+<% end %>

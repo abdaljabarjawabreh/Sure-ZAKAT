@@ -200,6 +200,21 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_equal 200, account.entries.order(:created_at).last.amount
   end
 
+  test "each refresh returns only its requested frame without building other tabs" do
+    cash(10_000)
+    Zakat::Overview.any_instance.expects(:scenario).never
+    Zakat::Overview.any_instance.expects(:people).never
+    Zakat::Overview.any_instance.expects(:payments).never
+    %w[zakat_summary zakat_figures].each do |id|
+      get zakat_path, headers: { "Turbo-Frame" => id }
+      assert_response :success
+      assert_select "turbo-frame##{id}[data-polling-url-value=?]", zakat_path
+      assert_select "turbo-frame", count: 1
+      assert_select "form", count: 0
+      assert_select "[data-controller=zakat-tour]", count: 0
+    end
+  end
+
   test "a later visit the same day reads the figures without working them out again" do
     cash(10_000)
     get zakat_path

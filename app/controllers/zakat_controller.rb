@@ -6,6 +6,9 @@ class ZakatController < ApplicationController
 
   require_zakat_flag :planning, only: %i[scenario calendar]
 
+  # Only these two sections poll. Other requests use the complete page.
+  POLLING_FRAMES = { "zakat_summary" => "zakat/summary_frame", "zakat_figures" => "zakat/figures_frame" }.freeze
+
   # Only reads the stored figures; Zakat::RefreshJob works them out after each account
   # sync and each day. When they are from before today the job is queued, and the
   # figures, which poll every minute, pick up its result.
@@ -13,6 +16,10 @@ class ZakatController < ApplicationController
     refresh_later_if_behind
     warn_of_removed_years
     @overview = Zakat::Overview.new(Current.user, tab: params[:tab], scenario: scenario_params)
+    if (partial = POLLING_FRAMES[request.headers["Turbo-Frame"]])
+      return render partial: partial, locals: { overview: @overview }
+    end
+
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.zakat"), nil ] ]
   end
 

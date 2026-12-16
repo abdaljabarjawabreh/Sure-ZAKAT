@@ -34,6 +34,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 24 | Make early payment a choice | Record payment now defaults to the outstanding amount for completed years |
 | 25 | Give the dashboard and overview one forecast | Both screens now show all running years after unused credit |
 | 26 | Explain the remaining balance first | The calculation now starts with completed years and the credit actually used |
+| 27 | Refresh only the section that changed | Each automatic refresh now renders only the requested section |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -685,3 +686,13 @@ Both screens now show all running years after unused credit. Previously the dash
 ## 26. Explain the remaining balance first
 
 The calculation now starts with completed years and the credit actually used. Subtracting all credit could make the arithmetic look wrong when part of it belonged to the future. The explanation shows unused credit separately, then the forecast and today’s accounts.
+
+## 27. Refresh only the section that changed
+
+Each automatic refresh now renders only the requested section. The page used to build every enabled tab twice a minute, even though the browser discarded most of the response. The full page and refresh requests now share the same templates, with settings kept outside the refreshed areas.
+
+With all optional tabs enabled and a mix of completed and running years, the two
+refresh responses together dropped from 161,236 to 20,556 bytes of uncompressed
+HTML in a local Rails integration test (about 87% less). The refresh interval
+is still one minute. The regression test checks that each response contains
+only its requested frame and skips unrelated tabs.
