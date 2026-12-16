@@ -49,14 +49,22 @@ class Zakat::Tracker
   # and updates the cycles. When the records of days already judged, or the
   # choices they are judged by, have changed, every unpaid year is worked out
   # again from the first tracked day.
+  #
+  # While an account's currency has no exchange rate its money would count as
+  # nothing, which could break or lapse a year that is really running, so the
+  # years are held as they are until the rate arrives.
   def refresh!
     return unless calculator.nisab
+    return if held?
 
     @user.with_lock do
       evaluate
       settle_covered_years
     end
   end
+
+  # Whether the years are on hold because some money cannot be valued.
+  def held? = calculator.unconverted_currencies.any?
 
   # Zakat on money owed now, on completed years only: nil when no year is open.
   def due_amount

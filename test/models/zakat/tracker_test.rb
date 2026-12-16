@@ -4,6 +4,7 @@ class Zakat::TrackerTest < ActiveSupport::TestCase
   # Just enough of Zakat::Calculator for the tracker.
   class FakeCalculator
     def today = Date.current
+    def unconverted_currencies = []
 
     attr_reader :rules, :nisab, :hawl_days, :calendar, :money_rate, :currency
 

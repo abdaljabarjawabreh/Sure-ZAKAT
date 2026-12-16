@@ -1829,7 +1829,7 @@ class Account::ProviderImportAdapterTest < ActiveSupport::TestCase
     paid = create_zakat_payment(date: 3.days.ago.to_date, amount: 250)
 
     assert_no_difference "@account.entries.count" do
-      entry = @adapter.import_transaction(external_id: "bank_zakat_1", amount: 250, currency: "USD", date: Date.current, name: "TRANSFER", source: "enable_banking")
+      entry = @adapter.import_transaction(external_id: "bank_zakat_1", amount: 250, currency: "USD", date: Date.current, name: "TRANSFER LOCAL COMMITTEE", source: "enable_banking")
 
       assert_equal paid.id, entry.id
       assert_equal "bank_zakat_1", entry.external_id
@@ -1837,8 +1837,30 @@ class Account::ProviderImportAdapterTest < ActiveSupport::TestCase
       assert_equal "Zakat", entry.entryable.category.name, "keeps the Zakat category"
     end
 
-    again = @adapter.import_transaction(external_id: "bank_zakat_1", amount: 250, currency: "USD", date: Date.current, name: "TRANSFER", source: "enable_banking")
+    again = @adapter.import_transaction(external_id: "bank_zakat_1", amount: 250, currency: "USD", date: Date.current, name: "TRANSFER LOCAL COMMITTEE", source: "enable_banking")
     assert_equal paid.id, again.id, "importing it again does not add it either"
+  end
+
+  test "a purchase of the same amount later that week is not taken for the Zakat payment" do
+    paid = create_zakat_payment(date: 3.days.ago.to_date, amount: 250)
+
+    grocery = @adapter.import_transaction(external_id: "bank_grocery", amount: 250, currency: "USD", date: 1.day.ago.to_date, name: "SUPERMART 0042", source: "enable_banking")
+    assert_not_equal paid.id, grocery.id
+    assert_nil paid.reload.external_id
+
+    zakat = @adapter.import_transaction(external_id: "bank_zakat", amount: 250, currency: "USD", date: Date.current, name: "ZAKAT TRANSFER", source: "enable_banking")
+    assert_equal paid.id, zakat.id, "the real booking still finds it"
+  end
+
+  test "two Zakat payments of the same amount that both fit are left for the user" do
+    first = create_zakat_payment(date: 3.days.ago.to_date, amount: 250)
+    second = create_zakat_payment(date: 2.days.ago.to_date, amount: 250)
+
+    entry = @adapter.import_transaction(external_id: "bank_zakat_x", amount: 250, currency: "USD", date: Date.current, name: "Zakat", source: "enable_banking")
+
+    assert_not_includes [ first.id, second.id ], entry.id
+    assert_nil first.reload.external_id
+    assert_nil second.reload.external_id
   end
 
   test "does not claim a Zakat payment for a different amount, a far date or an entry that is not Zakat" do

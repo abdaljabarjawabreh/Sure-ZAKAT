@@ -1,9 +1,10 @@
 namespace :zakat do
-  desc "Embed the Zakat rules KB (db/data/zakat_rules_kb.json) into vector_store_chunks. Needs the EMBEDDING_* settings."
+  desc "Embed the Zakat rules KB (db/data/zakat_rules_kb.json) into vector_store_chunks on a family's embedding route: FAMILY_ID=..."
   task index_kb: :environment do
-    count = Zakat::Kb::Indexer.call
+    family = Family.find_by(id: ENV["FAMILY_ID"]) or abort "Set FAMILY_ID to the family whose embedding route to use."
+    count = Zakat::Kb::Indexer.call(family: family)
     puts "Indexed #{count} Zakat KB chunks (#{Zakat::Kb.version})."
-  rescue VectorStore::Error, Faraday::Error => e
+  rescue Ai::Error::Base, VectorStore::Error, Faraday::Error => e
     abort "Indexing failed: #{e.message}"
   end
 

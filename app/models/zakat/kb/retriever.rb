@@ -1,6 +1,8 @@
 # Finds the KB excerpts that answer a Zakat question, for one madhhab, following the KB's
-# retrieval_policy. Searches by meaning when the KB is indexed and an embedding provider
-# answers; otherwise by keywords, so the assistant still works before a key is set.
+# retrieval_policy. Searches by meaning when the KB is indexed and the user's embedding route
+# answers. Searching by meaning sends the question to an embedding model, so it runs through
+# Ai::Embeddings, which applies the user's AI consent; without a user, or when the route is
+# unavailable or fails, it searches by keywords, which never leave Sure.
 class Zakat::Kb::Retriever
   Result = Data.define(:mode, :madhhab, :excerpts)
   Excerpt = Data.define(:id, :section, :text, :needs_scholar, :score)
@@ -9,8 +11,9 @@ class Zakat::Kb::Retriever
   STOPWORDS = %w[a an and are as at be by do does for from how i if in is it my of on or the to what when which with
                  would should can zakat].freeze
 
-  def initialize(madhhab:)
+  def initialize(madhhab:, user: nil)
     @madhhab = madhhab.presence&.to_s
+    @user = user
   end
 
   def call(query, limit: 6)
@@ -31,13 +34,13 @@ class Zakat::Kb::Retriever
       semantic(query).then { |r| r ? [ r, :semantic ] : [ keyword(query), :keyword ] }
     end
 
-    # nil when the KB is not indexed or the embedding call fails.
+    # nil without a user, when the KB is not indexed, or when the embedding call is refused or fails.
     def semantic(query)
-      return nil unless Zakat::Kb::Indexer.indexed?
+      return nil unless @user && Zakat::Kb::Indexer.indexed?
 
-      searcher = Zakat::Kb::Searcher.new
+      searcher = Zakat::Kb::Searcher.new(user: @user)
       searcher.search(query, POOL).filter_map { |id, score| (c = Zakat::Kb.find(id)) && [ c, score ] }
-    rescue VectorStore::Error, Faraday::Error => e
+    rescue Ai::Error::Base, VectorStore::Error, Faraday::Error => e
       Rails.logger.warn("[Zakat::Kb] semantic search failed, using keywords: #{e.class}: #{e.message.to_s.truncate(200)}")
       nil
     end

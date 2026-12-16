@@ -150,7 +150,9 @@ These are our own readings and need a scholar or the team to confirm them.
 
 ## Out of scope
 
-Businesses, a minor's or ward's money, joint ownership shares, collecting a Hanafi debt in blocks, Zakat on the estate of someone who died, wealth lost after the Hawl, Zakat al-Fitr, checking recipients, and the authority profiles (ZATCA, Dar al-Ifta Egypt).
+Businesses, joint ownership shares, collecting a Hanafi debt in blocks, Zakat on the estate of someone who died, wealth lost after the Hawl, checking recipients, and the authority profiles (ZATCA, Dar al-Ifta Egypt).
+
+A child's or ward's money and Zakat al-Fitr are covered: see Family and Zakat al-Fitr above.
 
 ## Known limitations
 
@@ -160,6 +162,9 @@ Businesses, a minor's or ward's money, joint ownership shares, collecting a Hana
 | Past balances in another currency use the stored rate of that day, or the last one before it; a day before any stored rate uses today's rate | Fetch missing past rates in the background |
 | The page and payment dialogs show the years as `Zakat::RefreshJob` last worked them out (after an account sync, a stock's purpose being saved, a setting changed, and once a day); figures from before today show "Bringing the figures up to date" until the queued job finishes | None; recording a payment always checks the figures again under a lock |
 | A metal price that changes during the day is used from the next refresh | Queue the refresh when a new price is stored |
+| While an account's currency has no exchange rate, the years are held as they are and no payment can be recorded; the page says which currency is missing | None; the years move on once the rate arrives |
+| A bank booking is linked to a recorded Zakat payment only on the same day, or when its description names Zakat or the recipient, and only when one payment fits; otherwise it is imported as its own transaction | The user removes the extra transaction |
+| Searching the rulebook by meaning needs the user's AI switch on and an embedding route; otherwise it searches by keywords | None |
 | A debt against a harvest is not measured: any debt owed raises "needs a scholar" | Ask which debts relate to the harvest |
 | Crops entered before the harvest date was asked for take the day they were entered | The user corrects the date |
 | Animals entered before grazing was asked are not counted until the user answers (the card says "needs a scholar") | The user answers once per entry |
@@ -206,3 +211,4 @@ Environment variables (none is stored in the repository):
 - `GEMINI_API_KEY`: web search fallback. Without it (or `EMBEDDING_ACCESS_TOKEN`) the web search says it is not set up.
 - `ZAKAT_WEB_MODEL`: optional, defaults to `gemini-2.5-flash`.
 - The chat itself uses the app's usual AI provider settings.
+- The rulebook is searched by meaning once indexed with `bin/rails zakat:index_kb FAMILY_ID=...`, on that family's embedding route and only for users with AI on; otherwise by keywords.

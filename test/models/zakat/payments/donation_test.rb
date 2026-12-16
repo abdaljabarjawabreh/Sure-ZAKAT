@@ -141,6 +141,17 @@ class Zakat::Payments::DonationTest < ActiveSupport::TestCase
     end
   end
 
+  test "money with no exchange rate holds the years and records nothing" do
+    @user.zakat_tracking.update_evaluated_on(Date.current - 1)
+    @family.accounts.create!(name: "Abroad", balance: 50_000, currency: "KWD", accountable: Depository.new, owner: @user)
+
+    assert_no_difference [ "Entry.count", "ZakatPayment.count" ] do
+      assert_equal :incomplete, donate.error
+    end
+    assert_equal "due", @cycle.reload.status
+    assert_equal Date.current - 1, @user.zakat_tracking.reload.evaluated_on, "the years are left as they were"
+  end
+
   test "a currency change is not recorded even when the number stays the same" do
     token = review_token
     @family.update!(currency: "EUR")

@@ -1,10 +1,14 @@
-# Nearest-chunk search over the indexed KB: embeds the query and orders vector_store_chunks by cosine distance.
+# Nearest-chunk search over the indexed KB: embeds the query for the user (Ai::Embeddings, which
+# applies their AI consent) and orders vector_store_chunks by cosine distance.
 class Zakat::Kb::Searcher
-  include VectorStore::Embeddable
+  def initialize(user:)
+    @user = user
+  end
 
   # [[chunk_id, score], ...] best first.
   def search(query, limit)
-    literal = "[#{embed(query).join(',')}]"
+    vector = Ai::Embeddings.query(query, family: @user.family, user: @user)
+    literal = "[#{vector.join(',')}]"
     rows = ActiveRecord::Base.connection.exec_query(
       <<~SQL,
         SELECT filename, 1 - (embedding <=> $1::vector) AS score

@@ -14,7 +14,10 @@ class Zakat::Valuation::ExchangeRates
     @unconverted = Set.new
   end
 
+  # Nothing is nothing in any currency, so an empty account needs no rate.
   def convert(amount, from_currency)
+    return 0.to_d if amount.to_d.zero?
+
     Money.new(amount, from_currency).exchange_to(currency).amount
   rescue Money::ConversionError
     @unconverted << from_currency

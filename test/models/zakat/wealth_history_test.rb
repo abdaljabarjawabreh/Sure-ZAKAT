@@ -4,6 +4,7 @@ class Zakat::WealthHistoryTest < ActiveSupport::TestCase
   # Values each balance at the rate it is given, or at 1.5 (today's rate).
   class FakeCalculator
     def today = Date.current
+    def unconverted_currencies = []
 
     attr_reader :accounts, :currency
 

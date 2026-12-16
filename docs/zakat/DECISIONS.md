@@ -86,8 +86,19 @@ changes, and daily. Pages and payment dialogs read what it stored and say when t
 Recording a payment still recalculates under a lock and checks the figures match what the
 user reviewed.
 
+The daily run only queues one job per family, so a slow or failing family neither holds
+up the others nor makes them run again on retry. A refresh that arrives while the
+family's refresh is running waits for it (`lock: :until_and_while_executing`) instead of
+being dropped, so the figures always end on the latest sync.
+
+**Considered.** One daily job looping over every user: simpler, but one failure
+retried everyone, and the run grew with the number of users.
+
 **Cost.** For a short time after a change, the page can show figures that are a few
-seconds old. Payments are never affected, because of the locked recheck.
+seconds old. Payments are never affected, because of the locked recheck. Sure does not
+install the sidekiq-unique-jobs middleware, so today no job is de-duplicated: copies of
+a refresh run one after another under the user's lock. That is extra work, not wrong
+figures.
 
 ## 8. A payment that lost its year goes to the nearest one, for now
 

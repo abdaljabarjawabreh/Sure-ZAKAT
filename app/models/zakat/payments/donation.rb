@@ -4,6 +4,7 @@
 # The amount is never taken from the request. The dialog's signed review token says which payment the
 # user reviewed (Zakat::Payments::Review); under the user's lock the payment is worked out again, and
 # recorded only if it is that one. Otherwise nothing is written and the user reviews the new figures.
+# Nothing is recorded either while some money has no exchange rate (Zakat::Tracker#held?).
 #
 # This records the payment. It does not transfer money.
 class Zakat::Payments::Donation
@@ -43,6 +44,7 @@ class Zakat::Payments::Donation
       @user.with_lock do
         tracker = Zakat::Tracker.new(@user)
         tracker.refresh!
+        raise Halt, :incomplete if tracker.held?
         review = Zakat::Payments::Review.new(@user, tracker)
         raise Halt, :nothing_due unless review.payable?
         raise Halt, :stale_review unless review.matches?(@reviewed)

@@ -31,7 +31,7 @@ class Zakat::Kb::RetrieverTest < ActiveSupport::TestCase
     Zakat::Kb::Indexer.stubs(:indexed?).returns(true)
     Zakat::Kb::Searcher.any_instance.stubs(:search).raises(VectorStore::Error, "boom")
 
-    assert_equal :keyword, Zakat::Kb::Retriever.new(madhhab: "maliki").call("hawl one year").mode
+    assert_equal :keyword, Zakat::Kb::Retriever.new(madhhab: "maliki", user: users(:family_admin)).call("hawl one year").mode
   end
 
   test "uses semantic results when the KB is indexed" do
@@ -39,10 +39,27 @@ class Zakat::Kb::RetrieverTest < ActiveSupport::TestCase
     target = Zakat::Kb.chunks.reject(&:always_include?).find { |c| c.for_madhhab?("shafii") }
     Zakat::Kb::Searcher.any_instance.stubs(:search).returns([ [ target.id, 0.9 ] ])
 
-    result = Zakat::Kb::Retriever.new(madhhab: "shafii").call("anything", limit: 3)
+    result = Zakat::Kb::Retriever.new(madhhab: "shafii", user: users(:family_admin)).call("anything", limit: 3)
 
     assert_equal :semantic, result.mode
     assert_includes result.excerpts.map(&:id), target.id
+  end
+
+  test "a user who turned AI off is searched by keywords and the question never leaves Sure" do
+    use_ai_routes
+    user = users(:family_admin)
+    user.update!(ai_enabled: false)
+    Zakat::Kb::Indexer.stubs(:indexed?).returns(true)
+    Ai::Embeddings.expects(:embed).never
+
+    assert_equal :keyword, Zakat::Kb::Retriever.new(madhhab: "hanafi", user: user).call("nisab of gold").mode
+  end
+
+  test "without a user it searches by keywords" do
+    Zakat::Kb::Indexer.stubs(:indexed?).returns(true)
+    Zakat::Kb::Searcher.expects(:new).never
+
+    assert_equal :keyword, Zakat::Kb::Retriever.new(madhhab: "hanafi").call("nisab of gold").mode
   end
 
   test "an empty query returns only the mandatory chunks" do

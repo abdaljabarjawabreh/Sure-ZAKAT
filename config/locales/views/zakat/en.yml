@@ -182,6 +182,7 @@ en:
       no_recipient: Enter who you are giving it to.
       no_account: Choose where you paid from.
       invalid: The payment could not be recorded. Nothing was changed.
+      incomplete: "Some balances have no exchange rate yet, so the amount cannot be worked out. Nothing was recorded."
     pay_crop:
       paid: Marked as paid.
       nothing_due: There is nothing left to pay on this.
@@ -862,7 +863,7 @@ en:
       price_is_override: Using the price you entered instead of the live price.
       price_unavailable: Metal prices are unavailable. Enter a price per gram in Zakat settings.
       wealth_title: Zakatable wealth
-      missing_rate: "No exchange rate for %{currencies}. Those amounts are missing from the figures below."
+      missing_rate: "No exchange rate for %{currencies}. Those amounts are missing from the figures below, so your Zakat years are on hold until the rate arrives."
       nisab_reached: Nisab reached
       nisab_not_reached: Below nisab
       item: Item

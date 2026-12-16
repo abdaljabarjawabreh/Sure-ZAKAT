@@ -44,7 +44,7 @@ class Assistant::Function::SearchZakatRules < Assistant::Function
   def call(params = {})
     madhhab = params["madhhab"].presence_in(Zakat::MADHHABS) || user.zakat_settings.madhhab
     limit = (params["max_results"] || 6).to_i.clamp(1, 10)
-    result = Zakat::Kb::Retriever.new(madhhab: madhhab).call(params["query"], limit: limit)
+    result = Zakat::Kb::Retriever.new(madhhab: madhhab, user: user).call(params["query"], limit: limit)
 
     {
       madhhab: madhhab,

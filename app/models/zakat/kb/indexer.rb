@@ -1,10 +1,13 @@
 # Embeds every KB chunk and stores it in vector_store_chunks under STORE_ID, with the
 # chunk's metadata, so Zakat::Kb::Retriever can search it by meaning. Safe to run again:
-# it replaces the whole store. Run with `bin/rails zakat:index_kb`.
+# it replaces the whole store. Run with `bin/rails zakat:index_kb FAMILY_ID=...`: the chunks are
+# embedded on that family's `embed` route, which must use the same model as its users' searches.
 class Zakat::Kb::Indexer
-  include VectorStore::Embeddable
+  def self.call(family:) = new(family).call
 
-  def self.call = new.call
+  def initialize(family)
+    @family = family
+  end
 
   # Chunks are indexed once (see indexed?); the Retriever falls back to keyword search until then.
   def self.indexed?
@@ -19,7 +22,7 @@ class Zakat::Kb::Indexer
 
   def call
     VectorStore::Pgvector.new.send(:ensure_schema!)
-    vectors = embed_batch(Zakat::Kb.chunks.map(&:embedding_text))
+    vectors = Ai::Embeddings.index(Zakat::Kb.chunks.map(&:embedding_text), family: @family)
     check_dimensions!(vectors)
 
     file_id = "zakat-kb-#{Zakat::Kb.version}"

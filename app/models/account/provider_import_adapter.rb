@@ -1,5 +1,7 @@
 class Account::ProviderImportAdapter
   SCHEDULED_MATCH_WINDOW_DAYS = 7
+  # Words in a bank description that name a Zakat payment (see #find_zakat_payment).
+  ZAKAT_WORDS = Set["zakat", "zakah", "زكاة", "الزكاة"].freeze
 
   attr_reader :account, :skipped_entries
 
@@ -124,7 +126,7 @@ class Account::ProviderImportAdapter
       if entry.new_record? && allow_heuristic_matching
         scheduled = find_scheduled_transaction(date: date, amount: amount, currency: currency)
         duplicate = find_duplicate_transaction(date: date, amount: amount, currency: currency) unless scheduled
-        duplicate ||= find_zakat_payment(date: date, amount: amount, currency: currency) unless scheduled
+        duplicate ||= find_zakat_payment(date: date, amount: amount, currency: currency, name: name) unless scheduled
 
         if scheduled
           # A bill or paycheck the user entered ahead of time has now been
@@ -908,17 +910,28 @@ class Account::ProviderImportAdapter
   # often falls a day or more away from the day they paid, so it allows the same few days
   # either side. Only those entries qualify, and the exact amount and currency are required.
   #
-  # @return [Entry, nil] the closest-dated match, or nil
-  def find_zakat_payment(date:, amount:, currency:, date_window: SCHEDULED_MATCH_WINDOW_DAYS)
+  # Amount and dates alone would also fit an unrelated purchase of the same amount that week, and
+  # linking that one would hide the real booking when it arrives. So a payment is claimed only on
+  # the day it was recorded, or when the bank's description names Zakat or a word of the
+  # recipient; and only when exactly one payment qualifies. Otherwise the booking is imported as
+  # its own transaction, which the user can see and remove.
+  #
+  # @return [Entry, nil] the one matching payment, or nil
+  def find_zakat_payment(date:, amount:, currency:, name: nil, date_window: SCHEDULED_MATCH_WINDOW_DAYS)
     date = Date.parse(date.to_s) unless date.is_a?(Date)
 
-    account.entries
+    candidates = account.entries
       .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id AND entries.entryable_type = 'Transaction'")
       .where(external_id: nil, amount: amount, currency: currency, excluded: false, parent_entry_id: nil)
       .where(date: (date - date_window.days)..(date + date_window.days))
       .where("transactions.extra @> ?", { Zakat::PAYMENT_MARKER => true }.to_json)
       .to_a
-      .min_by { |entry| [ (entry.date - date).abs, entry.created_at ] }
+
+    described = zakat_words(name)
+    evidenced = candidates.select do |entry|
+      entry.date == date || described.intersect?(ZAKAT_WORDS) || described.intersect?(zakat_words(entry.name) - ZAKAT_WORDS)
+    end
+    evidenced.one? ? evidenced.first : nil
   end
 
   # Finds a pending transaction that likely matches a newly posted transaction
@@ -1206,6 +1219,11 @@ class Account::ProviderImportAdapter
   end
 
   private
+    # Lowercase words of three letters or more, for comparing descriptions.
+    def zakat_words(text)
+      text.to_s.downcase.scan(/[[:alnum:]]+/).select { |word| word.length >= 3 }.to_set
+    end
+
     # Folds `holding` into `existing`, a row of another security on the same
     # date and currency, with the arithmetic of Holding#remap_security!'s
     # collision merge: quantities and amounts add, cost basis is the weighted

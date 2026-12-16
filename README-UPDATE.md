@@ -26,6 +26,8 @@ class has one job. Each section below explains the problem, what I did and why.
 | 16 | One rate for a year everywhere | The forecast, payment, what-if, rate label, "Why" page and assistant use the year's calendar |
 | 17 | Opening a page never writes | The page and payment dialogs only read; the background job works the years out and the page says when |
 | 18 | Inputs passed in, rules tested as invariants | The calculator takes the day, prices and rates; 9 invariant tests; decisions written down |
+| 19 | Gaps from a second review | Missing rates hold the years; rulebook search respects "No AI"; bank imports need evidence; docs fixed |
+| 20 | Background refresh per family | The daily run queues one job per family; a refresh during another one waits instead of being dropped |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -476,6 +478,102 @@ the design were spread across commits.
 Passing the inputs in, with the live ones as defaults, improves Dependency Inversion without
 touching any caller. The invariants test what the money must always do, not one worked
 example, so a new path that disagrees with the others fails even if nobody thought of it.
+
+## 19. Closing the gaps a second review found
+
+### The problem
+
+A second review (from ChatGPT's Codex) listed gaps in the code. Most were already fixed by
+sections 6 to 18. Four were still open:
+
+| Gap | What could go wrong |
+|---|---|
+| A missing exchange rate counted as zero | A €50,000 account with no rate counted as nothing, which could break or lapse a year that was really running |
+| Rulebook search and "No AI" | Searching the rulebook by meaning would send the question to an embedding model without checking the user's AI switch. That code also called methods Sure had since removed, so it would have crashed if anyone indexed the rulebook |
+| Bank imports linking the wrong transaction | A $100 grocery bought two days after a $100 Zakat payment matched it on amount and dates alone. The real bank booking then arrived as a second expense |
+| The docs contradicted themselves | `docs/zakat.md` listed Zakat al-Fitr and a minor's money as out of scope, though both are built |
+
+### What I did
+
+- **Missing rate holds the years.** While any account's currency has no exchange rate,
+  `Zakat::Tracker#refresh!` leaves the years as they are, and recording a payment is refused
+  with "Some balances have no exchange rate yet". The page already warned about the missing
+  currency; it now also says the years are on hold until the rate arrives. An empty account
+  needs no rate, so it never holds anything.
+- **Rulebook search goes through Sure's AI system.** Searching by meaning now embeds the
+  question with `Ai::Embeddings`, which applies the user's AI switch and the family's
+  embedding route. With AI off, no route, or an error, it searches by keywords, which never
+  leave Sure. Building the index (`bin/rails zakat:index_kb FAMILY_ID=...`) uses the same
+  route, so both sides use the same model.
+- **Bank imports need evidence.** A bank booking claims a recorded Zakat payment only on
+  the same day, or when its description says "Zakat" or names the recipient, and only when
+  exactly one payment fits. Otherwise it is imported as its own transaction, which the user
+  can see and remove. That is safer than silently linking the wrong one.
+- **Docs fixed.** The out-of-scope list no longer names Zakat al-Fitr or a minor's money,
+  and the known-limitations table has a row for each of the three changes above.
+
+### Tests
+
+- Money in a currency with no rate: the payment is refused, nothing is recorded, and the
+  years stay as they were.
+- A user with AI off: the rulebook is searched by keywords and no embedding call is made.
+  Without a user it also uses keywords.
+- A $250 grocery two days after a $250 Zakat payment stays separate, and the real
+  "ZAKAT TRANSFER" booking still finds the payment. Two payments that both fit are left
+  for the user.
+
+### Why this way
+
+Each fix chooses the visible failure over the silent one. Held years with a warning are
+better than years worked out on half the money. A duplicate expense the user can delete is
+better than a grocery hidden inside a Zakat payment. Using Sure's own AI routing means one
+consent check for every AI call, instead of a separate one for Zakat.
+
+## 20. The background refresh, one family at a time
+
+### The problem
+
+Two weaknesses in `Zakat::RefreshJob`, the job that works out everyone's Zakat years when
+nobody has the app open:
+
+- **The daily run was one long loop over every user.** It got slower with every new user,
+  and if it crashed halfway, Sidekiq retried the whole loop, everyone again.
+- **A refresh could be dropped.** It was set to `lock: :until_executed`, which turns away a
+  second copy of the job until the first finishes. A bank sync finishing during a refresh
+  would have had its refresh turned away, leaving the figures one sync behind until the
+  next day.
+
+### What I found while fixing it
+
+Sure never installs the sidekiq-unique-jobs middleware, not even upstream, so the `lock:`
+option on all 16 of its jobs (this one included) currently does nothing. In practice no
+refresh was ever dropped. Instead every copy runs, one after another, because each takes
+the user's database lock. That is wasted work, not wrong figures.
+
+### What I did
+
+- **One job per family.** The 06:05 daily run now only queues a `Zakat::RefreshJob` for each
+  family with Zakat on. Each family runs, fails and retries on its own, and Sidekiq can run
+  several at once.
+- **A second refresh waits instead of being dropped.** The lock is now
+  `:until_and_while_executing` with `server: :reschedule`. A copy still waiting in the queue
+  is left out, but one that arrives while a refresh is running waits for it and then runs,
+  so the figures always end on the latest sync. This takes effect if Sure ever installs the
+  middleware; until then, nothing changes.
+
+### Tests
+
+- The daily run queues exactly one job per family with Zakat on, and running them works
+  each family out.
+- One family failing is logged and does not stop another family.
+- The lock settings are the waiting kind.
+
+### Why this way
+
+Fanning out per family is the pattern `ZakatRemindersJob` already uses per user, so it
+matches the codebase. Installing the middleware for all of Sure would change 15 jobs that
+are not Zakat's, so I left that as a separate decision and wrote it down in
+[`docs/zakat/DECISIONS.md`](docs/zakat/DECISIONS.md) (decision 7).
 
 ## Before running this version
 

@@ -50,9 +50,8 @@ class Zakat::Assessment::Wealth
   # [cash-like, other, trade goods] that one account adds with the given
   # balances, in the family currency: the cash part includes debts (negative),
   # and trade goods are part of `other`. `rate` converts into the family
-  # currency; today's rate when not given.
+  # currency; today's rate when not given, and none is needed when nothing counts.
   def component_parts(account, balance, cash_balance, rate: nil)
-    rate ||= calculator.convert(1, account.currency)
     held = other = trade = 0.to_d
     case account.accountable_type
     when "Depository"
@@ -72,7 +71,11 @@ class Zakat::Assessment::Wealth
       other = balance if crypto.included?
     end
     held -= calculator.debts_part.component(account, balance) if account.classification == "liability"
-    [ held.to_d * rate, other.to_d * rate, trade.to_d * rate ]
+    parts = [ held.to_d, other.to_d, trade.to_d ]
+    return parts if parts.all?(&:zero?)
+
+    rate ||= calculator.convert(1, account.currency)
+    parts.map { |part| part * rate }
   end
 
   private
