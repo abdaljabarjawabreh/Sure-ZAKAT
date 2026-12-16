@@ -2,8 +2,43 @@
 <% calc = tracker.calculator %>
 <% money = ->(amount) { format_money(Money.new(amount, calc.currency)) } %>
 <% completed = tracker.open_cycles.select(&:due?) %>
-<% credit = tracker.credit %>
+<% applied = tracker.applied_credit %>
+<% unused = tracker.advance_credit %>
+<% expected = calc.threshold ? tracker.expected_amount : 0 %>
 <section class="space-y-3" data-testid="zakat-calculation">
+  <% if completed.any? %>
+    <h3 class="text-sm font-medium text-primary"><%= t(".history") %></h3>
+    <p class="text-xs text-secondary"><%= t(".note") %></p>
+  <% end %>
+  <dl class="space-y-3 rounded-lg bg-container-inset p-4 tabular-nums">
+    <% completed.each do |cycle| %>
+      <% rate = number_to_percentage(tracker.rate_for(cycle) * 100, precision: 3, strip_insignificant_zeros: true) %>
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <dt class="text-sm text-secondary">
+          <%= t("zakat.show.year_ending", date: format_date(cycle.ends_on)) %>
+          <span class="block text-xs privacy-sensitive"><%= t(".formula", base: money.(cycle.matured_net), rate: rate) %></span>
+        </dt>
+        <dd class="text-sm text-primary privacy-sensitive"><%= money.(tracker.amount_due(cycle)) %></dd>
+      </div>
+    <% end %>
+    <% if applied.positive? %>
+      <%= render DS::DetailRow.new(label: t("zakat.donation.credit"), value: money.(-applied), value_class: "privacy-sensitive") %>
+    <% end %>
+    <%= render DS::DetailRow.new(label: t(".due"), value: money.(tracker.remaining_due), value_class: "privacy-sensitive font-semibold", class: ("border-t border-primary pt-3" if completed.any?)) %>
+  </dl>
+  <% if unused.positive? || expected.positive? %>
+    <dl class="space-y-2 tabular-nums">
+      <% if expected.positive? %>
+        <%= render DS::DetailRow.new(label: t(".running"), value: money.(expected), value_class: "privacy-sensitive", class: "flex-wrap") %>
+      <% end %>
+      <% if unused.positive? %>
+        <%= render DS::DetailRow.new(label: t(".unused"), value: money.(unused), value_class: "privacy-sensitive", class: "flex-wrap") %>
+        <% if expected.positive? %>
+          <%= render DS::DetailRow.new(label: t("zakat.summary.estimate"), value: money.(tracker.forecast), value_class: "privacy-sensitive font-semibold", class: "flex-wrap") %>
+        <% end %>
+      <% end %>
+    </dl>
+  <% end %>
   <h3 class="text-sm font-medium text-primary"><%= t(".today") %></h3>
   <dl class="space-y-2 tabular-nums">
     <% Zakat::Insights.new(calc).net_steps.each do |step| %>
@@ -32,32 +67,4 @@
       <% end %>
     <% end %>
   <% end %>
-  <% if completed.any? %>
-    <h3 class="pt-2 text-sm font-medium text-primary"><%= t(".history") %></h3>
-    <p class="text-xs text-secondary"><%= t(".note") %></p>
-  <% end %>
-  <dl class="space-y-3 rounded-lg bg-container-inset p-4 tabular-nums">
-    <% completed.each do |cycle| %>
-      <% rate = number_to_percentage(tracker.rate_for(cycle) * 100, precision: 3, strip_insignificant_zeros: true) %>
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <dt class="text-sm text-secondary">
-          <%= t("zakat.show.year_ending", date: format_date(cycle.ends_on)) %>
-          <span class="block text-xs privacy-sensitive"><%= t(".formula", base: money.(cycle.matured_net), rate: rate) %></span>
-        </dt>
-        <dd class="text-sm text-primary privacy-sensitive"><%= money.(tracker.amount_due(cycle)) %></dd>
-      </div>
-    <% end %>
-    <% if credit.positive? && completed.any? %>
-      <%= render DS::DetailRow.new(label: t("zakat.donation.credit"), value: money.(-credit), value_class: "privacy-sensitive") %>
-    <% end %>
-    <%= render DS::DetailRow.new(label: t(".due"), value: money.(tracker.remaining_due), value_class: "privacy-sensitive font-semibold", class: ("border-t border-primary pt-3" if completed.any?)) %>
-  </dl>
-  <dl class="space-y-2">
-    <% if tracker.advance_credit.positive? %>
-      <%= render DS::DetailRow.new(label: t(".unused"), value: money.(tracker.advance_credit), value_class: "privacy-sensitive", class: "flex-wrap") %>
-    <% end %>
-    <% if tracker.expected_amount.positive? %>
-      <%= render DS::DetailRow.new(label: t(".running"), value: money.(tracker.expected_amount), value_class: "privacy-sensitive", class: "flex-wrap") %>
-    <% end %>
-  </dl>
 </section>

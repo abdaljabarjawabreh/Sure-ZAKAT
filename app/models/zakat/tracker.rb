@@ -105,6 +105,11 @@ class Zakat::Tracker
     open_cycles.reject { |c| c.due? || follows_unpaid?(c) }.sum(0.to_d) { |c| expected_on(c) }
   end
 
+  # Only the credit used on completed years belongs in their breakdown.
+  def applied_credit = [ credit, due_amount.to_d ].min
+
+  def forecast = [ expected_amount - advance_credit, 0.to_d ].max
+
   # The same for one running year.
   def expected_on(cycle) = strategy.expected_on(cycle, unpaid_before(cycle))
 

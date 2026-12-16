@@ -27,7 +27,7 @@ class Zakat::Overview
 
   # A forecast spans all eligible running years. Only unused credit after
   # settling completed years can reduce it.
-  def forecast = @forecast ||= [ expected_amount - tracker.advance_credit, 0.to_d ].max
+  def forecast = @forecast ||= tracker.forecast
 
   def money_status
     return :paused if tracker.held?

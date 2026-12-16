@@ -33,6 +33,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 23 | Pause unreliable totals | A missing exchange rate now pauses the dashboard and personal payment summaries |
 | 24 | Make early payment a choice | Record payment now defaults to the outstanding amount for completed years |
 | 25 | Give the dashboard and overview one forecast | Both screens now show all running years after unused credit |
+| 26 | Explain the remaining balance first | The calculation now starts with completed years and the credit actually used |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -680,3 +681,7 @@ Record payment now defaults to the outstanding amount for completed years. When 
 ## 25. Give the dashboard and overview one forecast
 
 Both screens now show all running years after unused credit. Previously the dashboard could show only the first year. The overview distinguishes empty accounts, wealth below Nisab, running years, covered estimates and current dues. Optional advances have less visual weight, and dates and thresholds replace the two competing progress rings.
+
+## 26. Explain the remaining balance first
+
+The calculation now starts with completed years and the credit actually used. Subtracting all credit could make the arithmetic look wrong when part of it belonged to the future. The explanation shows unused credit separately, then the forecast and today’s accounts.

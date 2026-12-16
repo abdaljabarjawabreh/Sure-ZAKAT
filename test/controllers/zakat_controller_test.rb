@@ -55,6 +55,13 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     get zakat_path
     assert_select "[data-testid=zakat-status]", text: "Nothing due today"
     assert_select "#zakat_summary dd", text: "$200.00"
+
+    get why_zakat_path(item: "money_due")
+    assert_select "[data-testid=zakat-calculation]" do
+      assert_select "dd", text: "$300.00"
+      assert_select "dd", text: "$100.00"
+      assert_select "dd", text: "$200.00"
+    end
   end
 
   test "no year starts below the nisab" do
@@ -80,10 +87,26 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
 
     get why_zakat_path(item: "money_due")
     assert_select "[data-testid=zakat-calculation]" do
+      assert_select "h3:first-child", text: "Completed years"
       assert_select "details dt", text: "Cash"
       assert_select "dt span", text: "$10,000.00 × 2.5%"
       assert_select "dd", text: "-$100.00"
       assert_select "dd", text: "$150.00"
+    end
+  end
+
+  test "the explanation separates unused credit from the amount applied to completed years" do
+    cash(10_000)
+    @user.zakat_tracking.update_evaluated_on(Date.current)
+    @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri",
+                               status: "due", matured_on: Date.current, matured_net: 10_000)
+    @user.zakat_payments.create!(amount: 300, currency: "USD", status: "paid", paid_on: Date.current)
+
+    get why_zakat_path(item: "money_due")
+    assert_select "[data-testid=zakat-calculation]" do
+      assert_select "dd", text: "-$250.00"
+      assert_select "dd", text: "-$300.00", count: 0
+      assert_select "dd", text: "$50.00"
     end
   end
 

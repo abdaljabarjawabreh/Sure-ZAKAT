@@ -89,7 +89,7 @@ en:
       history: Completed years
       formula: "%{base} × %{rate}"
       due: Remaining due
-      running: Estimate for running years
+      running: Future estimate before credit
       unused: Unused payment credit
       excluded: Wealth already assessed early
       note: Completed years use the wealth and rate at each year end. Today's balance can differ.
