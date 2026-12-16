@@ -218,11 +218,33 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_equal "gregorian", @user.zakat_settings.calendar
   end
 
-  test "warns when a currency has no exchange rate" do
+  test "a missing rate pauses even a previously payable year across all money summaries" do
+    cash(10_000)
+    @user.zakat_cycles.create!(started_on: Date.current - 354, ends_on: Date.current, calendar: "hijri",
+                               status: "due", matured_on: Date.current, matured_net: 10_000)
     @family.accounts.create!(name: "Abroad", balance: 500, currency: "KWD", accountable: Depository.new, owner: @user)
     get zakat_path
     assert_response :success
+    assert_select "#zakat_summary", /No exchange rate for KWD/
+    assert_select "[data-testid=zakat-due-now]", count: 0
+    assert_select "a[href=?]", donation_zakat_path, count: 0
+
+    get root_path
+    assert_select "[data-testid=dashboard-zakat]", /Zakat calculation paused/
+
+    get why_zakat_path(item: "money_due")
+    assert_select "[data-testid=zakat-calculation]", count: 0
     assert_match "No exchange rate for KWD", response.body
+
+    get donation_zakat_path
+    assert_match "No exchange rate for KWD", response.body
+    assert_select "form[action=?]", donate_zakat_path, count: 0
+
+    assert_no_difference [ "ZakatPayment.count", "Entry.count" ] do
+      post zakat_payments_path, params: { zakat_payment: { amount: 10, date: Date.current, account_id: "cash" } }
+      assert_response :unprocessable_entity
+      assert_match I18n.t("zakat.donate.incomplete"), response.body
+    end
   end
 
   test "cannot pay when nothing is owed" do

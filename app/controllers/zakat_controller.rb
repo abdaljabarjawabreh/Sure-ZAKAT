@@ -67,6 +67,8 @@ class ZakatController < ApplicationController
   # token for the figures it shows, so the payment is only recorded if they are still the current ones.
   def donation
     prepare_payment_dialog
+    return if @tracker.held?
+
     redirect_to zakat_path, alert: t("zakat.pay.nothing_due") unless @payable.positive?
   end
 
@@ -170,6 +172,7 @@ class ZakatController < ApplicationController
     # again matches. `entered` is what the user had typed, so they keep it.
     def prepare_payment_dialog(entered: {}, refresh: false)
       tracker = refresh ? Zakat::Refresh.call(Current.user) : Zakat::Tracker.new(Current.user)
+      @tracker = tracker
       calculator = tracker.calculator
       @review = Zakat::Payments::Review.new(Current.user, tracker)
       @review_token = @review.token

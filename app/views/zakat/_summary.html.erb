@@ -2,11 +2,7 @@
 <% money = ->(value) { format_money(Money.new(value, calc.currency)) } %>
 <% threshold = calc.threshold %>
 <% credit = tracker.credit %>
-<% missing = calc.unconverted_currencies %>
 <div class="space-y-4">
-  <% if missing.any? %>
-    <%= render DS::Alert.new(title: t(".incomplete"), message: t("zakat.show.missing_rate", currencies: missing.to_sentence), variant: :warning) %>
-  <% end %>
   <%= render DS::Card.new(class: "gap-4", data: tour.("amount")) do %>
     <div class="grid grid-cols-1 @2xl:grid-cols-2 gap-5 items-center">
       <div class="space-y-3 min-w-0">
@@ -51,7 +47,7 @@
           <p class="text-sm text-primary"><%= t(".due_hint") %></p>
         <% elsif !threshold %>
           <%= render DS::Alert.new(message: t("zakat.show.price_unavailable"), variant: :warning) %>
-        <% elsif !calc.nisab_reached? && missing.empty? %>
+        <% elsif !calc.nisab_reached? %>
           <p class="text-sm font-medium text-primary"><%= t("zakat.show.nisab_not_reached") %></p>
           <p class="text-sm text-secondary privacy-sensitive"><%= t(".shortfall", amount: money.(insights.nisab_gap)) %></p>
         <% else %>

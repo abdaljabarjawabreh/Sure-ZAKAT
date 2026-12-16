@@ -9,26 +9,30 @@
   <%= render DS::Card.new(class: "gap-4") do %>
     <div class="flex flex-wrap items-center justify-between gap-3">
       <%= render "zakat/heading", icon: "hand-coins", title: t(".due_title") %>
-      <%= render DS::Link.new(text: t(".add"), icon: "plus", href: new_zakat_payment_path, variant: :primary, frame: :modal) %>
+      <%= render DS::Link.new(text: t(".add"), icon: "plus", href: new_zakat_payment_path, variant: :primary, frame: :modal) unless tracker.held? %>
     </div>
-    <div class="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
-      <div class="space-y-2 min-w-0">
-        <p class="text-3xl font-semibold text-primary privacy-sensitive tabular-nums break-all"><%= money.(tracker.remaining_due) %></p>
-        <% if due.positive? %>
-          <p class="text-sm text-secondary privacy-sensitive"><%= t("zakat.summary.paid_of", paid: money.(tracker.credit), total: money.(due)) %></p>
-        <% else %>
-          <p class="text-sm text-secondary"><%= t("zakat.summary.no_completed") %></p>
-        <% end %>
-        <div class="text-sm text-secondary"><%= render "zakat/why_link", item: "money_due", text: t("zakat.summary.explain") %></div>
+    <% if tracker.held? %>
+      <%= render "zakat/paused", tracker: tracker %>
+    <% else %>
+      <div class="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
+        <div class="space-y-2 min-w-0">
+          <p class="text-3xl font-semibold text-primary privacy-sensitive tabular-nums break-all"><%= money.(tracker.remaining_due) %></p>
+          <% if due.positive? %>
+            <p class="text-sm text-secondary privacy-sensitive"><%= t("zakat.summary.paid_of", paid: money.(tracker.credit), total: money.(due)) %></p>
+          <% else %>
+            <p class="text-sm text-secondary"><%= t("zakat.summary.no_completed") %></p>
+          <% end %>
+          <div class="text-sm text-secondary"><%= render "zakat/why_link", item: "money_due", text: t("zakat.summary.explain") %></div>
+        </div>
+        <div class="space-y-3 rounded-lg bg-container-inset p-4">
+          <dl class="space-y-2 tabular-nums">
+            <%= render DS::DetailRow.new(label: t(".advance_title"), value: money.(tracker.advance_credit), value_class: "font-semibold privacy-sensitive", class: "flex-wrap") %>
+            <%= render DS::DetailRow.new(label: t("zakat.summary.estimate"), value: money.(expected), value_class: "privacy-sensitive", class: "flex-wrap") %>
+          </dl>
+          <div class="text-xs text-secondary"><%= render "zakat/why_link", item: "already_paid", text: tracker.advance_allowed? ? t(".advance_allowed") : t(".advance_not_allowed") %></div>
+        </div>
       </div>
-      <div class="space-y-3 rounded-lg bg-container-inset p-4">
-        <dl class="space-y-2 tabular-nums">
-          <%= render DS::DetailRow.new(label: t(".advance_title"), value: money.(tracker.advance_credit), value_class: "font-semibold privacy-sensitive", class: "flex-wrap") %>
-          <%= render DS::DetailRow.new(label: t("zakat.summary.estimate"), value: money.(expected), value_class: "privacy-sensitive", class: "flex-wrap") %>
-        </dl>
-        <div class="text-xs text-secondary"><%= render "zakat/why_link", item: "already_paid", text: tracker.advance_allowed? ? t(".advance_allowed") : t(".advance_not_allowed") %></div>
-      </div>
-    </div>
+    <% end %>
   <% end %>
 
   <% if planned.any? %>
@@ -43,7 +47,7 @@
         <%= t(planned.first.overdue? ? ".overdue_total" : ".next_planned", date: format_date(planned.first.planned_on)) %>
         · <%= t(".not_applied") %>
       </p>
-      <div class="divide-y divide-subdued"><%= render partial: "zakat/payment_row", collection: planned, as: :payment %></div>
+      <div class="divide-y divide-subdued"><%= render partial: "zakat/payment_row", collection: planned, as: :payment, locals: { held: tracker.held? } %></div>
     <% end %>
   <% end %>
 

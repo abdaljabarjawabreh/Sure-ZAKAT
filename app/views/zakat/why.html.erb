@@ -4,7 +4,9 @@
   <% dialog.with_header(title: why.title) %>
   <% dialog.with_body do %>
     <div class="space-y-5">
-      <% if @tracker %>
+      <% if @tracker&.held? %>
+        <%= render "zakat/paused", tracker: @tracker %>
+      <% elsif @tracker %>
         <%= render "zakat/calculation", tracker: @tracker %>
       <% elsif why.amount %>
         <dl class="space-y-2">

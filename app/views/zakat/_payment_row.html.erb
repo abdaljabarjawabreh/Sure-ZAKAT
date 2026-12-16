@@ -1,4 +1,4 @@
-<%# locals: (payment:) %>
+<%# locals: (payment:, held: false) %>
 <% details = [
      format_date(payment.paid? ? payment.paid_on : payment.planned_on),
      (t("zakat.recipient_categories.#{payment.recipient_category}") if payment.recipient_category.present?),
@@ -22,7 +22,7 @@
       <%= render DS::Pill.new(label: payment.credit.zero? ? t(".counted") : t(".credit"), tone: payment.credit.zero? ? :green : :indigo, marker: false) %>
     <% else %>
       <%= render DS::Pill.new(label: t(".overdue"), tone: :red, marker: false) if payment.overdue? %>
-      <%= render DS::Link.new(text: t("zakat.show.donate"), href: record_zakat_path(kind: "instalment", key: payment.id), variant: :outline, size: :sm, frame: :modal) %>
+      <%= render DS::Link.new(text: t("zakat.show.donate"), href: record_zakat_path(kind: "instalment", key: payment.id), variant: :outline, size: :sm, frame: :modal) unless held %>
     <% end %>
     <% unless payment.used? %>
       <%= render DS::Link.new(

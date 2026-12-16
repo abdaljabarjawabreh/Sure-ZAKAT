@@ -1,0 +1,3 @@
+<%# locals: (tracker:) %>
+<%= render DS::Alert.new(title: t("zakat.summary.paused"), variant: :warning,
+                         message: t("zakat.show.missing_rate", currencies: tracker.calculator.unconverted_currencies.to_sentence)) %>

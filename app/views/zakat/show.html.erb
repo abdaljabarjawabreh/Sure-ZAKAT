@@ -64,28 +64,32 @@
         <%# The figures follow the live metal price and the clock, so they refresh on their own.
             The settings form stays outside the frames so typing is never replaced. %>
         <%= turbo_frame_tag "zakat_summary", class: "block", data: { controller: "polling", polling_url_value: zakat_path, polling_interval_value: 60_000 } do %>
-          <%= render "zakat/summary", calc: calc, tracker: @overview.tracker, cycle: cycle, insights: insights, tour: tour %>
+          <% if @overview.tracker.held? %>
+            <%= render "zakat/paused", tracker: @overview.tracker %>
+          <% else %>
+            <%= render "zakat/summary", calc: calc, tracker: @overview.tracker, cycle: cycle, insights: insights, tour: tour %>
 
-          <% if calc.rules.separate_receipts? && cycles.size > 1 %>
-            <div class="mt-4">
-              <%= render DS::Disclosure.new(variant: :card, body_class: "mt-3") do |disclosure| %>
-                <% disclosure.with_summary_content do %>
-                  <div class="flex items-center gap-2">
-                    <%= icon "chevron-right", class: "group-open:rotate-90 motion-safe:transition-transform motion-safe:duration-150" %>
-                    <span class="text-sm font-medium text-primary"><%= t(".receipts_title") %></span>
-                    <%= render DS::Pill.new(label: cycles.size.to_s, tone: :gray, marker: false) %>
-                  </div>
+            <% if calc.rules.separate_receipts? && cycles.size > 1 %>
+              <div class="mt-4">
+                <%= render DS::Disclosure.new(variant: :card, body_class: "mt-3") do |disclosure| %>
+                  <% disclosure.with_summary_content do %>
+                    <div class="flex items-center gap-2">
+                      <%= icon "chevron-right", class: "group-open:rotate-90 motion-safe:transition-transform motion-safe:duration-150" %>
+                      <span class="text-sm font-medium text-primary"><%= t(".receipts_title") %></span>
+                      <%= render DS::Pill.new(label: cycles.size.to_s, tone: :gray, marker: false) %>
+                    </div>
+                  <% end %>
+                  <%= render DS::Table.new(rows: cycles.first(8), label: t(".receipts_title"), inset: true) do |table| %>
+                    <% table.with_column(t(".received")) { |lot| format_date(lot.started_on) } %>
+                    <% table.with_column(t(".ends")) { |lot| lot.due? ? t(".status_due") : format_date(lot.ends_on) } %>
+                    <% table.with_column(t(".amount"), numeric: true, class: "privacy-sensitive") { |lot| money.(lot.due? ? lot.matured_net : lot.lot_net) } %>
+                  <% end %>
+                  <% if cycles.size > 8 %>
+                    <p class="mt-2 text-xs text-secondary"><%= t(".receipts_more", count: cycles.size - 8) %></p>
+                  <% end %>
                 <% end %>
-                <%= render DS::Table.new(rows: cycles.first(8), label: t(".receipts_title"), inset: true) do |table| %>
-                  <% table.with_column(t(".received")) { |lot| format_date(lot.started_on) } %>
-                  <% table.with_column(t(".ends")) { |lot| lot.due? ? t(".status_due") : format_date(lot.ends_on) } %>
-                  <% table.with_column(t(".amount"), numeric: true, class: "privacy-sensitive") { |lot| money.(lot.due? ? lot.matured_net : lot.lot_net) } %>
-                <% end %>
-                <% if cycles.size > 8 %>
-                  <p class="mt-2 text-xs text-secondary"><%= t(".receipts_more", count: cycles.size - 8) %></p>
-                <% end %>
-              <% end %>
-            </div>
+              </div>
+            <% end %>
           <% end %>
         <% end %>
 

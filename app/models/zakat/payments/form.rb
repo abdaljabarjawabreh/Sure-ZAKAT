@@ -31,6 +31,7 @@ class Zakat::Payments::Form
 
   # nil when `amount` may be paid today.
   def self.advance_error(tracker, amount)
+    return I18n.t("zakat.donate.incomplete") if tracker.held?
     return if amount <= tracker.remaining_due || tracker.advance_allowed?
     return I18n.t("zakat.payments.errors.below_nisab") unless tracker.calculator.nisab_reached?
 
