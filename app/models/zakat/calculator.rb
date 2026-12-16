@@ -27,13 +27,26 @@ class Zakat::Calculator
 
   # `user` is a User or a ZakatDependant. `cash_change` and `without` describe
   # a what-if (Zakat::Scenario): money that came or went, and accounts sold.
-  def initialize(user, cash_change: 0, without: [])
+  #
+  # What the figures depend on from outside can be passed in: `today` (the day
+  # they are worked out for), `prices` (answers per_gram(metal, currency) and
+  # fetched_at(metal), like Zakat::MetalPrice) and `exchange_rates` (like
+  # Zakat::Valuation::ExchangeRates). Left out, they are the live ones.
+  def initialize(user, cash_change: 0, without: [], today: nil, prices: Zakat::MetalPrice, exchange_rates: nil)
     @user = user
     @cash_change = cash_change.to_d
     @without = without
+    @today = today
+    @prices = prices
+    @exchange_rates = exchange_rates
     @family = user.family
     @rules = Zakat::Rules.for(settings.madhhab)
   end
+
+  attr_reader :prices
+
+  # The day the figures are worked out for.
+  def today = @today || Date.current
 
   def settings = user.zakat_settings
 
@@ -126,7 +139,7 @@ class Zakat::Calculator
     exchange_rates.unconverted
   end
 
-  def standing_income(date = Date.current) = wealth.standing_income(date)
+  def standing_income(date = today) = wealth.standing_income(date)
 
   # What one account adds to the zakatable wealth with the given balances, in
   # the family currency; negative for a debt.
@@ -173,7 +186,7 @@ class Zakat::Calculator
 
   # Payments in kind whose year is not over.
   def kind_payments
-    @kind_payments ||= user.zakat_kind_payments.covering(Date.current).to_a
+    @kind_payments ||= user.zakat_kind_payments.covering(today).to_a
   end
 
   # --- What is behind the figures ---------------------------------------------

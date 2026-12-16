@@ -18,7 +18,7 @@ class Zakat::Assessment::Wealth
 
   # Payments whose year is not over; see Zakat::Exclusions for what they leave out.
   def exclusions
-    @exclusions ||= user.zakat_cycles.paid.to_a.select { |c| c.excluding?(Date.current) }
+    @exclusions ||= user.zakat_cycles.paid.to_a.select { |c| c.excluding?(today) }
   end
 
   def excluded
@@ -26,7 +26,7 @@ class Zakat::Assessment::Wealth
       0.to_d
     else
       history = Zakat::WealthHistory.new(calculator, from: exclusions.map(&:paid_on).min)
-      [ Zakat::Exclusions.held(exclusions, history, Date.current), raw_net ].min
+      [ Zakat::Exclusions.held(exclusions, history, today), raw_net ].min
     end
   end
 
@@ -78,7 +78,7 @@ class Zakat::Assessment::Wealth
   private
     attr_reader :calculator
 
-    delegate :user, :cash, :investments, :property, :metals, :crypto, :receivables_part, to: :calculator
+    delegate :user, :cash, :investments, :property, :metals, :crypto, :receivables_part, :today, to: :calculator
 
     def cash_line
       @cash_line ||= Zakat::Calculator::Line.new(key: :cash, name: I18n.t("zakat.wealth.cash"), amount: cash.amount, note: nil)

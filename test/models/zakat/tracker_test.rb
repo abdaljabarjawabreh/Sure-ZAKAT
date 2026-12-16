@@ -3,6 +3,8 @@ require "test_helper"
 class Zakat::TrackerTest < ActiveSupport::TestCase
   # Just enough of Zakat::Calculator for the tracker.
   class FakeCalculator
+    def today = Date.current
+
     attr_reader :rules, :nisab, :hawl_days, :calendar, :money_rate, :currency
 
     def initialize(madhhab)

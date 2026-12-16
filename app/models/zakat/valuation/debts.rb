@@ -59,7 +59,7 @@ class Zakat::Valuation::Debts < Zakat::Valuation::Part
     def offset
       @offset ||= begin
         sellable = offset_assets
-        sellable = sellable.select { |a| a.start_date <= Date.current - hawl_days } if rules.madhhab == "maliki"
+        sellable = sellable.select { |a| a.start_date <= today - hawl_days } if rules.madhhab == "maliki"
         sellable.sum { |a| convert(offset_value(a), a.currency) }
       end
     end

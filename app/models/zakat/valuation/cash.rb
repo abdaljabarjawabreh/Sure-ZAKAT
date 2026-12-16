@@ -54,11 +54,11 @@ class Zakat::Valuation::Cash < Zakat::Valuation::Part
   private
     def cash_investments = of_type("Investment").reject { |a| calculator.balance_only?(a) }
 
-    def since = Date.current - hawl_days
+    def since = today - hawl_days
 
     def deposit_interest
       words = Zakat::INTEREST_WORDS.map { |w| "%#{w}%" }
-      Entry.where(account_id: of_type("Depository").map(&:id), entryable_type: "Transaction", excluded: false, date: since..Date.current)
+      Entry.where(account_id: of_type("Depository").map(&:id), entryable_type: "Transaction", excluded: false, date: since..today)
            .where("entries.amount < 0")
            .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id")
            .joins("LEFT JOIN categories ON categories.id = transactions.category_id")
@@ -69,7 +69,7 @@ class Zakat::Valuation::Cash < Zakat::Valuation::Part
     end
 
     def trade_interest
-      Entry.where(account_id: of_type("Investment").map(&:id), entryable_type: "Trade", excluded: false, date: since..Date.current)
+      Entry.where(account_id: of_type("Investment").map(&:id), entryable_type: "Trade", excluded: false, date: since..today)
            .joins("INNER JOIN trades ON trades.id = entries.entryable_id")
            .where(trades: { investment_activity_label: "Interest" })
            .pluck("entries.date", "entries.name", "entries.amount", "entries.currency")

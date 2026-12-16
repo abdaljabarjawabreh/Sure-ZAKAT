@@ -34,6 +34,6 @@ class Zakat::Valuation::Receivables < Zakat::Valuation::Part
     def yearly = all.select { |r| r.treatment.mode == :yearly }
 
     def elapsed_years(since)
-      since ? [ (Date.current - since).to_i / hawl_days, 0 ].max : 1
+      since ? [ (today - since).to_i / hawl_days, 0 ].max : 1
     end
 end

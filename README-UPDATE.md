@@ -25,6 +25,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 15 | One job per class | Valuation, assessment, Hawl and payment folders; enforced year statuses; calendar fix |
 | 16 | One rate for a year everywhere | The forecast, payment, what-if, rate label, "Why" page and assistant use the year's calendar |
 | 17 | Opening a page never writes | The page and payment dialogs only read; the background job works the years out and the page says when |
+| 18 | Inputs passed in, rules tested as invariants | The calculator takes the day, prices and rates; 9 invariant tests; decisions written down |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -428,6 +429,53 @@ their locked recheck.
   years up to date.
 - Opening the payment dialog never works the years out.
 - The card shows "Worked out about 1 hour ago." after a refresh an hour earlier.
+
+## 18. Inputs passed in, rules tested as invariants, decisions written down
+
+### The problem
+
+The same review rated Dependency Inversion 6/10: the calculator read today's date, live
+metal prices and live exchange rates directly, so an edge case on a given day or price was
+hard to reproduce. It also showed that passing tests is not proof: the calendar bug
+passed every example test, because each one checked a single path. And the reasons behind
+the design were spread across commits.
+
+### What I did
+
+- **Inputs passed in.** `Zakat::Calculator.new(user, today:, prices:, exchange_rates:)`.
+  Each one defaults to the live source, so nothing that calls it changed. The valuation
+  parts, the assessment, the tracker and the wealth history all use `calculator.today`
+  instead of reading the clock themselves.
+- **Invariant tests.** `test/models/zakat/invariants_test.rb` checks properties across all
+  four schools and both calendars, over 400 days of history that start, break, complete
+  and restart years:
+
+  | Invariant | What must hold |
+  |---|---|
+  | Payment conservation | Credit used never exceeds what was paid; paid = settled + unused |
+  | Assessment consistency | The forecast, the payment and the what-if agree, at the year's own calendar rate |
+  | Simulation consistency | A what-if with no change reproduces the real figures |
+  | Replay idempotency | Refreshing again changes nothing |
+  | Payment immutability | A recalculation, even after the history and school change, never alters a paid year |
+  | Currency consistency | Amounts are added only after conversion; an unpriced currency is left out and reported |
+  | Family isolation | One person's wealth never moves another's figures |
+  | Historical consistency | Working the years out step by step agrees with one full rebuild |
+
+  A ninth test checks that the given day, prices and rates are the ones used.
+- **The invariants can catch real bugs.** I put the calendar bug back on purpose. The
+  assessment-consistency test failed ($257.70 against $250), and it passes with the bug
+  removed.
+- **Decisions written down.** [`docs/zakat/DECISIONS.md`](docs/zakat/DECISIONS.md) records
+  nine decisions: what was chosen, what else was considered and what it costs. It covers
+  the module inside Sure, the settings table, the calculator parts, the Hawl strategies,
+  the status rules, rebuilding the past, the background job, payment matching (and why
+  payment allocations are deferred), and this change.
+
+### Why this way
+
+Passing the inputs in, with the live ones as defaults, improves Dependency Inversion without
+touching any caller. The invariants test what the money must always do, not one worked
+example, so a new path that disagrees with the others fails even if nobody thought of it.
 
 ## Before running this version
 

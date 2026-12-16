@@ -11,7 +11,7 @@ class Zakat::Valuation::Livestock < Zakat::Valuation::Part
     return [] unless settings.livestock_enabled?
 
     @herds ||= herd_accounts.group_by { |a| a.accountable.zakat_category }.map do |category, list|
-      count = count_on(category, Date.current)
+      count = count_on(category, today)
       Herd.new(name: list.map(&:name).sort.to_sentence, category: category, count: count,
                due: rules.livestock_due(category, count), options: rules.livestock_options(category, count),
                reached_on: reached_on(category), unknown: list.select { |a| a.accountable.zakat_grazing_status.blank? }.map(&:name).sort)

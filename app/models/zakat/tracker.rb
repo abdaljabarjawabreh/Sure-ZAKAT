@@ -188,7 +188,7 @@ class Zakat::Tracker
     end
 
     def evaluate
-      today = Date.current
+      today = calculator.today
       last = @user.zakat_tracking.evaluated_on
       resume_from = [ last || today - calculator.hawl_days, today ].min
       tracked_from = @user.zakat_tracking.tracked_from || [ @user.zakat_cycles.minimum(:started_on), resume_from ].compact.min
@@ -262,7 +262,7 @@ class Zakat::Tracker
       snapshot["payments"] = use_payments(total_amount, recipient)
 
       parts.each_with_index do |(cycle, net, amount), index|
-        cycle.settle!(paid_on: Date.current, amount: amount, net: net, currency: calculator.currency,
+        cycle.settle!(paid_on: calculator.today, amount: amount, net: net, currency: calculator.currency,
                       snapshot: index.zero? ? snapshot : { "grouped" => true })
       end
     end
@@ -280,7 +280,7 @@ class Zakat::Tracker
         payment_record(payment, part)
       end
       if amount.positive?
-        rest = @user.zakat_payments.create!(status: "paid", amount: amount, applied: amount, currency: calculator.currency, paid_on: Date.current, recipient: recipient)
+        rest = @user.zakat_payments.create!(status: "paid", amount: amount, applied: amount, currency: calculator.currency, paid_on: calculator.today, recipient: recipient)
         used << payment_record(rest, amount)
       end
       used
@@ -296,8 +296,8 @@ class Zakat::Tracker
     def opened_by_todays_payment?(cycle)
       return false if cycle.due?
 
-      paid_today = @user.zakat_cycles.paid.where(paid_on: Date.current)
-      paid_today.exists?(ends_on: cycle.started_on) || (cycle.started_on == Date.current && paid_today.exists?)
+      paid_today = @user.zakat_cycles.paid.where(paid_on: calculator.today)
+      paid_today.exists?(ends_on: cycle.started_on) || (cycle.started_on == calculator.today && paid_today.exists?)
     end
 
     # A later year starts the day the one before it ended.

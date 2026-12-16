@@ -11,7 +11,7 @@ class Zakat::Valuation::Part
     attr_reader :calculator
 
     delegate :user, :settings, :rules, :accounts, :other_assets, :of_type, :convert, :currency,
-             :hawl_days, :money_rate, :round_down, to: :calculator
+             :hawl_days, :money_rate, :round_down, :today, :prices, to: :calculator
 
     def build_line(key, amount, note = nil)
       Zakat::Calculator::Line.new(key: key, name: I18n.t("zakat.wealth.#{key}"), amount: amount, note: note)

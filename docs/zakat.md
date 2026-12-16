@@ -181,6 +181,9 @@ Businesses, a minor's or ward's money, joint ownership shares, collecting a Hana
 - `Zakat::Assessment::Wealth` adds the wealth up and leaves out what was already paid on; `Zakat::Assessment::Nisab` sets the threshold.
 - `Zakat::Hawl::SingleCycle` (Hanafi) and `Zakat::Hawl::SeparateReceipts` (Maliki, Shafi'i, Hanbali) keep the years; `Zakat::Hawl::Replay` walks the days with them; `Zakat::Hawl::Transitions` allows only the status changes a year can make.
 - `Zakat::Payments::*` reviews, records and undoes payments and their expenses.
+- `Zakat::Calculator.new(user, today:, prices:, exchange_rates:)` takes the day, metal prices and exchange rates as inputs, and uses the live ones when they are left out.
+
+Why it is built this way, and what was considered instead: [decisions](zakat/DECISIONS.md).
 
 ## Running the tests
 
@@ -192,7 +195,7 @@ bin/rails tailwindcss:build
 bin/rails test test/models/zakat test/controllers/zakat_controller_test.rb test/controllers/zakat_planning_controller_test.rb test/controllers/zakat_flags_test.rb test/controllers/pages_controller_test.rb
 ```
 
-`test/models/zakat/rules_vectors_test.rb` holds the worked examples of the rules file (28 and 29 are in `rules_test.rb`). Skipped or absent examples are the out-of-scope ones. `.github/workflows/zakat.yml` runs the tests, rubocop and Brakeman on push.
+`test/models/zakat/invariants_test.rb` checks properties that must hold for every school and calendar (see decision 9). `test/models/zakat/rules_vectors_test.rb` holds the worked examples of the rules file (28 and 29 are in `rules_test.rb`). Skipped or absent examples are the out-of-scope ones. `.github/workflows/zakat.yml` runs the tests, rubocop and Brakeman on push.
 
 ## Assistant
 

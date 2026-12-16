@@ -27,7 +27,7 @@ class Zakat::WealthHistory
     [ balances, rates ].join(":")
   end
 
-  def initialize(calculator, from:, to: Date.current)
+  def initialize(calculator, from:, to: calculator.today)
     @calculator = calculator
     @from = from
     @to = to
@@ -73,7 +73,7 @@ class Zakat::WealthHistory
             rate = rates[rate_index].last
             rate_index += 1
           end
-          today = date == @to && @to >= Date.current
+          today = date == @to && @to >= @calculator.today
           balance, cash_balance = if today
             [ account.balance.to_d, account.cash_balance.to_d ]
           elsif current
