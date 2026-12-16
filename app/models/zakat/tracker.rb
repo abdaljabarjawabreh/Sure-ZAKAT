@@ -16,8 +16,11 @@
 #   Maliki and Shafi'i schools judge trade goods at the year end only.
 #   Spending takes from the newest lot first, so the old money keeps its year.
 #
-# Paying early closes a cycle and leaves the money it was paid on out of the
-# calculation while it is held (see Zakat::Exclusions).
+# Paying early depends on the school too. For the Hanafi school it is credit
+# towards the running year, which still ends on its date, and money received
+# meanwhile joins it. For the others it closes the lot and leaves the money it
+# was paid on out of the calculation while it is held (see Zakat::Exclusions);
+# when that year ends the money starts its next year.
 #
 # The two ways of keeping years are Zakat::Hawl::SingleCycle and
 # Zakat::Hawl::SeparateReceipts; Zakat::Hawl::Replay walks the days with them.
@@ -137,7 +140,9 @@ class Zakat::Tracker
 
   # Closes what can be paid as paid, recording what contributed to it; does
   # nothing when no Zakat is owed. Several
-  # lots paid together are logged as one payment on the first of them.
+  # lots paid together are logged as one payment on the first of them. Where
+  # the school takes an early payment as credit, the running year stays open
+  # and the payment is returned instead of the year.
   # `recipient` names who was given what is paid now. `parts` are the years already
   # worked out by `payment_parts`, so a caller that checked them pays exactly those.
   def pay!(recipient: nil, parts: nil)
@@ -256,9 +261,20 @@ class Zakat::Tracker
       parts ||= payment_parts
       return nil if parts.empty?
 
-      close(parts, recipient: recipient)
+      ahead, closing = parts.partition { |cycle, _, _| !cycle.due? && strategy.early_payment_is_credit? }
+      close(closing, recipient: recipient) if closing.any?
+      advance = pay_ahead(ahead, recipient) if ahead.any?
       refresh!
-      parts.first.first
+      advance || closing.first&.first
+    end
+
+    # Records what is paid ahead of the running year as credit towards it,
+    # beyond the credit already there.
+    def pay_ahead(parts, recipient)
+      amount = parts.sum { |_, _, amount| amount } - credit
+      return unless amount.positive?
+
+      @user.zakat_payments.create!(status: "paid", amount: amount, currency: calculator.currency, paid_on: calculator.today, recipient: recipient)
     end
 
     # Marks the years paid: first with the credit there is, the rest recorded

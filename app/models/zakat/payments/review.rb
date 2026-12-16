@@ -37,7 +37,11 @@ class Zakat::Payments::Review
     @currency = tracker.calculator.currency
     @parts = tracker.payment_parts
     @credit = tracker.credit
+    @early_is_credit = tracker.strategy.early_payment_is_credit?
   end
+
+  # Whether paying early leaves the year open, as credit towards it (Hanafi), rather than closing it.
+  def early_is_credit? = @early_is_credit
 
   # Everything the years payable now come to, early payment included.
   def total = parts.sum(0.to_d) { |_, _, amount| amount }

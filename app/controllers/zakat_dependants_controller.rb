@@ -51,9 +51,11 @@ class ZakatDependantsController < ApplicationController
           return redirect_to zakat_path(tab: "family"), alert: t("zakat.donate.#{error}")
         end
 
-        raise Zakat::Payments::Review::Changed unless tracker.pay!(recipient: paid_to, parts: review.parts)
+        paid = tracker.pay!(recipient: paid_to, parts: review.parts)
+        raise Zakat::Payments::Review::Changed unless paid
 
         entry = add_expense!(review.remaining, review.currency)
+        paid.link_expense!(entry) if entry && paid.is_a?(ZakatPayment)
       end
     end
 

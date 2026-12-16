@@ -23,7 +23,8 @@ class Zakat::TrackerTest < ActiveSupport::TestCase
     def threshold = nisab
     def on_prices_of(_date) = yield
     def nisab_reached? = true
-    def net_wealth = 4000.to_d
+    attr_writer :net_wealth
+    def net_wealth = @net_wealth || 4000.to_d
     def total_wealth = 4000.to_d
     def debts = 0.to_d
     def wealth_lines = []
@@ -76,6 +77,29 @@ class Zakat::TrackerTest < ActiveSupport::TestCase
     Zakat::Tracker.new(@user.reload, calculator: @calculator).refresh!
     @user.zakat_cycles.order(:started_on)
   end
+
+  # Works the years out on the day `offset` from today, with the wealth the
+  # history holds on each day (`by_offset`, cash following it), and yields the
+  # tracker of that day.
+  def on_day(madhhab, offset, by_offset)
+    @user.zakat_settings.update_preferences(enabled: true, madhhab: madhhab)
+    by_date = by_offset.transform_keys { |o| @today + o }.transform_values(&:to_d)
+    Zakat::WealthHistory.stubs(:new).returns(FakeHistory.new(by_date, 0.to_d))
+    travel_to(@today + offset) do
+      calculator = FakeCalculator.new(madhhab)
+      calculator.net_wealth = by_date.fetch(@today + offset, 0.to_d)
+      tracker = Zakat::Tracker.new(@user.reload, calculator: calculator)
+      tracker.refresh!
+      yield tracker
+    end
+  end
+
+  # $10,000 from day -12 (its year ends on day -2), then $20,000 more from day -6.
+  def grows_after_paying = (-12..-7).to_h { |o| [ o, 10_000 ] }.merge((-6..6).to_h { |o| [ o, 30_000 ] })
+
+  def holds_ten_thousand = (-12..6).to_h { |o| [ o, 10_000 ] }
+
+  def paid_ahead(amount) = @user.zakat_payments.create!(status: "paid", amount: amount, currency: "USD", paid_on: @today - 8)
 
   test "the year starts the day wealth reaches the nisab" do
     cycles = track("maliki", (-5..0).to_h { |o| [ o, 1500 ] })
@@ -384,5 +408,92 @@ class Zakat::TrackerTest < ActiveSupport::TestCase
 
     running = @user.zakat_cycles.where(status: "active").order(:started_on).map { |c| [ c.started_on, c.lot_net.to_i ] }
     assert_equal [ [ @today - 7, 1000 ], [ @today - 4, 3000 ] ], running
+  end
+
+  # The three cases of paying early, as the rules file reads (sections 4 and 7):
+  # the Hanafi school joins money received into the open year and an early
+  # payment does not close it; the others give every receipt its own year.
+
+  test "Hanafi: paying the whole year early, with no money after it, settles the year at its end" do
+    @user.zakat_tracking.update_evaluated_on(@today - 20)
+    on_day("hanafi", -8, holds_ten_thousand) do |tracker|
+      tracker.pay!(recipient: "Committee")
+      assert_equal %w[active], @user.zakat_cycles.pluck(:status), "paying early does not close the year"
+      assert_equal 250, tracker.credit
+    end
+
+    on_day("hanafi", 0, holds_ten_thousand) do |tracker|
+      assert_equal %w[paid active], @user.zakat_cycles.order(:started_on).pluck(:status)
+      assert_equal 0, tracker.remaining_due
+      assert_equal 0, tracker.credit
+      assert_empty tracker.calculator.exclusions, "nothing is left out of the next year"
+    end
+  end
+
+  test "Hanafi: part paid early, then money received, owes the rest on the year end" do
+    @user.zakat_tracking.update_evaluated_on(@today - 20)
+    paid_ahead(200)
+
+    on_day("hanafi", 0, grows_after_paying) do |tracker|
+      year = @user.zakat_cycles.order(:started_on).first
+      assert_equal "due", year.status
+      assert_equal 30_000, year.matured_net
+      assert_equal 550, tracker.remaining_due
+    end
+  end
+
+  test "Hanafi: the whole year paid early, then money received, still owes on the year end" do
+    @user.zakat_tracking.update_evaluated_on(@today - 20)
+    on_day("hanafi", -8, grows_after_paying) { |tracker| tracker.pay!(recipient: "Committee") }
+
+    on_day("hanafi", 0, grows_after_paying) do |tracker|
+      year = @user.zakat_cycles.order(:started_on).first
+      assert_equal "due", year.status
+      assert_equal 30_000, year.matured_net
+      assert_equal 750, tracker.due_amount
+      assert_equal 500, tracker.remaining_due
+    end
+  end
+
+  test "Hanafi: paying more early than the year comes to leaves the rest for the next year" do
+    @user.zakat_tracking.update_evaluated_on(@today - 20)
+    paid_ahead(300)
+
+    on_day("hanafi", 0, holds_ten_thousand) do |tracker|
+      assert_equal %w[paid active], @user.zakat_cycles.order(:started_on).pluck(:status)
+      assert_equal 50, tracker.advance_credit
+    end
+  end
+
+  %w[maliki shafii hanbali].each do |madhhab|
+    test "#{madhhab}: money received after paying early has its own year" do
+      @user.zakat_tracking.update_evaluated_on(@today - 20)
+      on_day(madhhab, -8, grows_after_paying) do |tracker|
+        tracker.pay!(recipient: "Committee")
+        assert_equal %w[paid], @user.zakat_cycles.pluck(:status)
+      end
+
+      on_day(madhhab, 0, grows_after_paying) do |tracker|
+        running = @user.zakat_cycles.where(status: "active").order(:started_on).map { |c| [ (c.started_on - @today).to_i, c.lot_net.to_i ] }
+        assert_equal [ [ -6, 20_000 ], [ -2, 10_000 ] ], running, "the money paid on keeps its own date"
+        assert_equal 0, tracker.remaining_due
+      end
+
+      on_day(madhhab, 5, grows_after_paying) do |tracker|
+        assert_equal 500, tracker.remaining_due, "the money received falls due on its own date"
+        assert_equal "active", @user.zakat_cycles.find_by(started_on: @today - 2).status
+      end
+    end
+
+    test "#{madhhab}: part paid early, then money received, owes the rest of the first year only" do
+      @user.zakat_tracking.update_evaluated_on(@today - 20)
+      paid_ahead(200)
+
+      on_day(madhhab, 0, grows_after_paying) do |tracker|
+        assert_equal 50, tracker.remaining_due
+        running = @user.zakat_cycles.where(status: "active").order(:started_on).map { |c| [ (c.started_on - @today).to_i, c.lot_net.to_i ] }
+        assert_equal [ [ -6, 20_000 ], [ -2, 10_000 ] ], running
+      end
+    end
   end
 end

@@ -50,12 +50,17 @@ class Zakat::Payments::Donation
         raise Halt, :stale_review unless review.matches?(@reviewed)
 
         amount = review.remaining
-        cycle = tracker.pay!(recipient: @recipient, parts: review.parts)
-        raise Halt, :nothing_due unless cycle
+        paid = tracker.pay!(recipient: @recipient, parts: review.parts)
+        raise Halt, :nothing_due unless paid
 
         expense = Zakat::Payments::Expense.new(user: @user, account_id: @account_id, currency: review.currency)
         entry = expense.record!(amount: amount, recipient: @recipient, note: @note)
-        cycle.update!(snapshot: (cycle.snapshot || {}).merge("recipient" => { "name" => @recipient }, "note" => @note, "entry_id" => entry.id))
+        # A payment ahead of the year end is a payment record; a year closed is a cycle.
+        if paid.is_a?(ZakatPayment)
+          paid.link_expense!(entry)
+        else
+          paid.update!(snapshot: (paid.snapshot || {}).merge("recipient" => { "name" => @recipient }, "note" => @note, "entry_id" => entry.id))
+        end
       end
     end
 

@@ -29,6 +29,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 19 | Gaps from a second review | Missing rates hold the years; rulebook search respects "No AI"; bank imports need evidence; docs fixed |
 | 20 | Background refresh per family | The daily run queues one job per family; a refresh during another one waits instead of being dropped |
 | 21 | Animal payment dialog only reads | A `HEAD` request no longer works the herd years out; the GitHub check passes again |
+| 22 | Paying early, as the rules file says | Hanafi: an early payment is credit and money received joins the year; the other schools: the money paid on keeps its own date |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -601,6 +602,60 @@ looked clean while the check, which runs plain `bin/brakeman`, failed.
 
 Checking the action says what is meant: only recording writes. Listing the read-only request
 methods would break again the next time a method behaves like a `GET`.
+
+## 22. Paying early, as the rules file says
+
+### The problem
+
+Paying Zakat early through "Record early payment" did not follow the rules file:
+
+- **Hanafi:** paying early closed the year. Money received after the payment could not join
+  it, so it waited for a year of its own and its Zakat came months late. The rules file says
+  the opposite: money received during the year joins it, and paying early is paying in
+  advance, so the year still ends on its date (sections 4 and 7). The same situation also gave
+  two answers depending on the button: "Add payment" kept the year open, "Record early
+  payment" closed it.
+- **Maliki, Shafi'i, Hanbali:** money paid on early is left out until its year ends. On that
+  day it came back as if it had grown, and was added to the newest year, received later. Its
+  Zakat then fell due on that year's date, months before its own.
+
+Example: $10,000 from Jan 1 (year ends Dec 31), its $250 paid early, then $20,000 received
+later in the year.
+
+| | Before | Now |
+|---|---|---|
+| Hanafi, due on Dec 31 | $0 (year closed in July) | **$500** ($750 on $30,000, less $250) |
+| Other schools, the $10,000's next year | Added to the $20,000's year | **Its own year, from Dec 31** |
+
+### What I did
+
+- **Hanafi** (and no school chosen): "Record early payment" now records the payment as credit
+  towards the running year, tied to its expense so undo works as for instalments. The year
+  stays open; at its end the Zakat on everything held is worked out and the credit taken off.
+  Paying more than the year comes to leaves the rest as credit for the next year: the rules
+  file lets the Hanafi school pay ahead for years (section 7), so it is not lost.
+- **Maliki, Shafi'i, Hanbali:** when the year of money paid on early ends, that money starts
+  its own next year on that day instead of joining a later receipt.
+- The payment dialog and the rule shown on the "Why" page now say this for each school.
+
+### Tests
+
+- The three cases in every school: the whole year paid early with no money after it, part
+  paid then money received, and the whole year paid then money received. Hanafi owes $550
+  and $500 at the year end; the other schools owe $50 and $0, and $500 on the date the new
+  money's own year ends, while the money paid on keeps its own date.
+- Paying more than the year comes to leaves the rest as credit.
+- Through the payment dialog: a Hanafi early payment adds its expense, ties it to the
+  payment and leaves the year open; a Shafi'i one still closes the year. The same for a
+  family member.
+- The invariant that a recalculation never changes what was paid now also covers payment
+  records.
+
+### Why this way
+
+The rules file is the reference for every ruling, and it states both rules with its sources
+(line 122 for money received, section 7 for paying early). Payments as credit already existed
+for instalments, so the Hanafi case reuses that path instead of adding a new one.
 
 ## Before running this version
 

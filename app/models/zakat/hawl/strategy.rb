@@ -16,9 +16,15 @@ class Zakat::Hawl::Strategy
   def begin_replay(_cash) = nil
 
   # Moves the open years on by one day. Returns the years still open.
-  def advance(cycles, date, wealth:, cash:, trade:, nisab:, replay:)
+  # `returning` is money paid on early whose year ended today, so it counts
+  # again from today.
+  def advance(cycles, date, wealth:, cash:, trade:, nisab:, replay:, returning:)
     raise NotImplementedError
   end
+
+  # Whether paying ahead of the year end is credit towards it, leaving the
+  # year open, rather than closing it.
+  def early_payment_is_credit? = false
 
   # The wealth a year's Zakat is worked out on.
   def payable_net(cycle)

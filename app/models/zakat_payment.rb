@@ -37,6 +37,11 @@ class ZakatPayment < ApplicationRecord
 
   def overdue? = !paid? && planned_on < Date.current
 
+  # Ties the expense that recorded this payment to it, so undoing one can correct the other.
+  def link_expense!(entry)
+    update!(entry: entry, expense_digest: (Zakat::Payments::Reversal.digest(entry) unless entry.statement_cleared?))
+  end
+
   private
     def paid_on_is_not_ahead
       errors.add(:paid_on, :less_than_or_equal_to, count: I18n.l(Date.current)) if paid_on&.future?

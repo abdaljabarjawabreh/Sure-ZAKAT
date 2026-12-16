@@ -20,7 +20,8 @@
     <% if review.due_remaining.positive? && review.early.positive? %>
       <%= t("zakat.donation.confirm_mixed", due: format_money(Money.new(review.due_remaining, review.currency)), early: format_money(Money.new(review.early, review.currency))) %>
     <% else %>
-      <%= t(review.due_remaining.zero? ? "zakat.donation.confirm_early" : "zakat.donation.confirm_due") %>
+      <% early_key = review.early_is_credit? ? "zakat.donation.confirm_early_credit" : "zakat.donation.confirm_early" %>
+      <%= t(review.due_remaining.zero? ? early_key : "zakat.donation.confirm_due") %>
     <% end %>
   </p>
 </div>

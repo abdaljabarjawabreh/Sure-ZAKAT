@@ -375,13 +375,16 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid=zakat-payment-breakdown] dt", text: "Eligible early payment"
     review = token
     post pay_zakat_dependant_path(person), params: { recipient: "Charity", review_token: review }
-    assert_empty person.zakat_cycles.paid, "nothing is recorded without saying where it was paid from"
+    assert_empty person.zakat_payments, "nothing is recorded without saying where it was paid from"
 
     assert_difference "Entry.where(entryable_type: 'Transaction').count", 1 do
       post pay_zakat_dependant_path(person), params: { recipient: "Charity", review_token: review, account_id: Zakat::Payments::Expense::CASH }
     end
-    assert_equal 250, person.zakat_cycles.paid.sole.paid_amount
-    assert_empty @user.zakat_cycles.paid
+    payment = person.zakat_payments.sole
+    assert_equal 250, payment.amount
+    assert payment.entry.present?, "the expense is tied to the payment"
+    assert_empty person.zakat_cycles.paid, "a Hanafi payment ahead of the year end leaves the year open"
+    assert_empty @user.zakat_payments
 
     patch zakat_dependant_path(person), params: { zakat_dependant: { name: "" } }
     assert_response :unprocessable_entity

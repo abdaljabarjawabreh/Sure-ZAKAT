@@ -175,6 +175,34 @@ class Zakat::Payments::DonationTest < ActiveSupport::TestCase
     end
   end
 
+  test "a Hanafi payment ahead of the year end is credit with its expense, and the year stays open" do
+    @cycle.update_columns(status: "active", matured_on: nil, matured_net: nil, ends_on: Date.current + 10)
+    @user.zakat_tracking.update_evaluated_on(Date.current)
+
+    result = nil
+    assert_difference [ "Entry.count", "ZakatPayment.count" ], 1 do
+      result = donate
+    end
+    assert result.ok?
+    payment = @user.zakat_payments.sole
+    assert_equal 250, payment.amount
+    assert_equal 0, payment.applied
+    assert_equal result.entry, payment.entry
+    assert payment.expense_digest.present?
+    assert_equal "active", @cycle.reload.status
+
+    assert_equal :nothing_due, donate.error, "the credit covers the year as it stands"
+  end
+
+  test "outside the Hanafi school a payment ahead of the year end closes the year" do
+    @user.zakat_settings.update_preferences(madhhab: "shafii")
+    @cycle.update_columns(status: "active", matured_on: nil, matured_net: nil, lot_net: 10_000, madhhab: "shafii", ends_on: Date.current + 10)
+    @user.zakat_tracking.update_tracking(evaluated_on: Date.current, tracked_from: @cycle.started_on, fingerprint: nil)
+
+    assert donate.ok?
+    assert_equal "paid", @cycle.reload.status
+  end
+
   test "an unrelated change does not invalidate the review" do
     token = review_token
     @user.update!(first_name: "Renamed")

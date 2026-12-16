@@ -2,7 +2,8 @@
 # is a "lot" with its own year from the day it arrives, so several years run at
 # once. A dip below the nisab breaks the years that are running; the Maliki and
 # Shafi'i schools judge trade goods at the year end only. Spending takes from
-# the newest lot first, so the old money keeps its year.
+# the newest lot first, so the old money keeps its year. Money paid on early
+# is left out until its year ends, and then starts its next year on that day.
 class Zakat::Hawl::SeparateReceipts < Zakat::Hawl::Strategy
   # A rise in cash smaller than this share of the nisab is taken to be growth
   # of the money already held, not a new receipt.
@@ -12,7 +13,7 @@ class Zakat::Hawl::SeparateReceipts < Zakat::Hawl::Strategy
     @previous_cash = cash
   end
 
-  def advance(cycles, date, wealth:, cash:, trade:, nisab:, replay:)
+  def advance(cycles, date, wealth:, cash:, trade:, nisab:, replay:, returning: 0.to_d)
     cycles.each { |c| c.update!(lot_net: wealth) if c.status == "active" && c.lot_net.nil? }
 
     # What was spent comes off before any year is judged, so a withdrawal on
@@ -37,7 +38,14 @@ class Zakat::Hawl::SeparateReceipts < Zakat::Hawl::Strategy
 
     # A due year's money is carried by the year that followed it.
     delta = wealth - cycles.reject(&:due?).sum { |c| lot_net(c) }
-    cycles = add_to_lots(cycles, date, delta, [ cash - @previous_cash.to_d, 0.to_d ].max, nisab, replay) if delta.positive? && wealth >= nisab
+    if delta.positive? && wealth >= nisab
+      back = [ returning, delta ].min
+      if back.positive?
+        cycles += [ replay.start_cycle(date, lot_net: back) ]
+        delta -= back
+      end
+      cycles = add_to_lots(cycles, date, delta, [ cash - @previous_cash.to_d, 0.to_d ].max, nisab, replay) if delta.positive?
+    end
 
     @previous_cash = cash
     cycles

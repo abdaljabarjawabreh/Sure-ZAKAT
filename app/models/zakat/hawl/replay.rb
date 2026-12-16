@@ -58,7 +58,9 @@ class Zakat::Hawl::Replay
 
     def judge(cycles, history, date, paid, nisab)
       wealth = [ history.raw_net(date) - Zakat::Exclusions.held(paid, history, date), 0.to_d ].max
-      @strategy.advance(cycles, date, wealth: wealth, cash: history.cash(date), trade: history.trade(date), nisab: nisab, replay: self)
+      ending = paid.select { |c| c.paid_on < c.ends_on && c.ends_on == date }
+      returning = ending.any? ? Zakat::Exclusions.held(ending, history, date - 1) : 0.to_d
+      @strategy.advance(cycles, date, wealth: wealth, cash: history.cash(date), trade: history.trade(date), nisab: nisab, replay: self, returning: returning)
     end
 
     # Remembers years that were due before the recalculation and are not now,

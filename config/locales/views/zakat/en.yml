@@ -152,6 +152,7 @@ en:
       cash_hint: "Cash is recorded in a Cash account, created the first time you use it."
       confirm_due: "This covers the outstanding Zakat for completed years."
       confirm_early: "Nothing is due now. This optional payment covers the assessed wealth until the end of its Zakat year."
+      confirm_early_credit: "Nothing is due now. This optional payment is taken off this year's Zakat, which is worked out on all your money when the year ends."
       confirm_mixed: "This includes %{due} due now and %{early} paid early."
       note: "Sure will record an expense. No money will be transferred."
       confirm: Record payment
@@ -685,9 +686,9 @@ en:
           none: What you owe is taken off your wealth until you choose a school.
       already_paid:
         title: Already paid on, and paying ahead
-        rule: Money you paid Zakat on early is left out until its year would have ended, so it is not paid on twice. Paying ahead needs you to own the nisab already.
+        rule: Paying ahead needs you to own the nisab already. Outside the Hanafi school, money you paid Zakat on early is left out until its year ends, so it is not paid on twice, and then starts its next year.
         schools:
-          hanafi: Once you own the nisab you may pay ahead, even for several years.
+          hanafi: Once you own the nisab you may pay ahead, even for several years. A payment ahead is taken off the running year, which still ends on its date, and money received meanwhile joins that year.
           maliki: Paying ahead is allowed only shortly before the year ends, about a month.
           shafii: Once you own the nisab you may pay up to one year ahead.
           hanbali: Once you own the nisab you may pay up to two years ahead.

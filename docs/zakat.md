@@ -67,7 +67,10 @@ Each part below has its own switch in **Settings > Preferences > Zakat experimen
 - A replay keeps the record of an unpaid year that starts on the same day again and updates it in place, so its id stays; years not found again are removed. A recorded payment still closes the year with its own start date, else the oldest due one.
 - When past daily balances, the settings, gold or silver items, rent, stock purposes, exchange rates, animals or crops change, every unpaid year is worked out again. Paid years are kept. Changing the calendar or typing a metal price does not trigger this.
 - The year of a lot ends with that day's spending already taken off: a withdrawal on the day a year ends lowers what that year is paid on.
-- Paying records what contributed. Money paid on **early** is left out until the paid year's end date, and only while it is still held: the amount left out is the smaller of what was paid on and the lowest wealth since the payment. Paying a completed year leaves nothing out. A year opened by today's payment cannot be paid the same day.
+- Paying records what contributed. Paying a completed year leaves nothing out. A year opened by today's payment cannot be paid the same day.
+- Paying **early** follows the rules file (sections 4 and 7):
+  - Hanafi (and no school chosen): the payment is credit towards the running year, which stays open and still ends on its date. Money received meanwhile joins it, and at the year end the Zakat on all the money held is worked out and the credit taken off. Paying more than the year comes to leaves the rest as credit for the next year.
+  - Maliki, Shafi'i, Hanbali: the payment closes the lot. Its money is left out until the lot's end date, and only while it is still held: the amount left out is the smaller of what was paid on and the lowest wealth since the payment. On that date the money starts its own next year; it is not added to a lot received later.
 
 ## Animals
 
@@ -87,7 +90,7 @@ Each part below has its own switch in **Settings > Preferences > Zakat experimen
 - "Pay Zakat" records only what is left after the credit.
 - A payment that already closed a year cannot be removed.
 - Crops, family members, Fitr and planned instalments use the same "Record payment" dialog. Where there is an amount of money, the expense is added too; crops and food Fitr are paid in kind, so only logged.
-- "Pay Zakat" asks who the Zakat is for and where it was paid from: one of the owner's bank accounts, or Cash. Either way it adds an expense in the "Zakat" category and closes the year, together or not at all. The recipient is free text. It records the payment in Sure; it transfers no money.
+- "Pay Zakat" asks who the Zakat is for and where it was paid from: one of the owner's bank accounts, or Cash. Either way it adds an expense in the "Zakat" category and closes the year, together or not at all; a Hanafi payment ahead of the year end is recorded as a payment tied to its expense instead, and the year stays open. The recipient is free text. It records the payment in Sure; it transfers no money.
 - Cash is recorded in a Cash account, created the first time. Cash in hand cannot be below zero, so a Cash account that went negative counts as nothing in the Zakat figures instead of lowering them.
 - When a bank import later brings the same payment (same account and amount, booked within 7 days of it), Sure links it to the Zakat expense instead of adding a second one, and keeps its Zakat label and category.
 - Nothing asks the owner to tick a confirmation of the intention (niyyah), and none is stored. The rules file (`docs/zakat/ZAKAT_INDIVIDUAL_RULES_EN_v5.md`, sections 12.5 and 15.2) still lists the intention as a condition of Zakat and recommends a required field.

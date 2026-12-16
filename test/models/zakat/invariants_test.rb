@@ -109,14 +109,16 @@ class Zakat::InvariantsTest < ActiveSupport::TestCase
     end
   end
 
-  test "payment immutability: a recalculation never changes a paid year" do
+  # A Hanafi payment ahead of the year end is a payment record, not a paid year.
+  test "payment immutability: a recalculation never changes a paid year or what was paid" do
     SCHOOLS.each do |madhhab|
       reset(madhhab)
       cash(10_000, days: 360)
       tracker.refresh!
       donate
       paid = @user.zakat_cycles.paid.map { |c| c.attributes.except("updated_at") }
-      assert paid.any?, madhhab
+      given = recorded_payments
+      assert paid.any? || given.any?, madhhab
 
       # The whole history changes, and the school too: everything unpaid is judged again.
       Balance.where(account: @family.accounts).update_all(balance: 0, cash_balance: 0)
@@ -124,6 +126,7 @@ class Zakat::InvariantsTest < ActiveSupport::TestCase
       Zakat::Tracker.new(@user.reload).refresh!
 
       assert_equal paid, @user.zakat_cycles.paid.map { |c| c.reload.attributes.except("updated_at") }, madhhab
+      assert_equal given, recorded_payments, madhhab
     end
   end
 
@@ -241,6 +244,11 @@ class Zakat::InvariantsTest < ActiveSupport::TestCase
       form.holder = @user
       form.tracker = tracker
       form.save
+    end
+
+    # What each payment recorded: how much, when, to whom and with which expense.
+    def recorded_payments
+      @user.zakat_payments.paid.order(:created_at).map { |p| p.attributes.slice("id", "amount", "currency", "paid_on", "recipient", "entry_id") }
     end
 
     def donate

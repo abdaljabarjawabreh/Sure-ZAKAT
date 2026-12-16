@@ -3,6 +3,9 @@
 # the wealth is above the nisab when the year ends. For the Hanafi school a dip
 # below the nisab does not matter and only losing all the wealth breaks the
 # year; for the others a dip breaks it.
+#
+# Paying early is paying in advance: the year still ends on its date and its
+# Zakat is worked out then, on all the money held, less what was paid ahead.
 class Zakat::Hawl::SingleCycle < Zakat::Hawl::Strategy
   def advance(cycles, date, wealth:, nisab:, replay:, **)
     current = cycles.find { |c| c.status == "active" }
@@ -23,6 +26,8 @@ class Zakat::Hawl::SingleCycle < Zakat::Hawl::Strategy
 
     cycles.select(&:open?)
   end
+
+  def early_payment_is_credit? = true
 
   def payable_net(cycle) = cycle.due? ? cycle.matured_net.to_d : calculator.net_wealth
 
