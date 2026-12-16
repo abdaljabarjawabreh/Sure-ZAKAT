@@ -8,7 +8,7 @@ Rules source: the team's research file "Zakat rules for individuals, by the four
 
 Zakat is off by default. Turn it on in **Settings > Preferences** and choose a madhhab. One school's rules are applied as a whole. The Zakat page shows the nisab, the year (Hawl), what is due, what is expected, and past payments.
 
-Only accounts the user **owns** are counted, not accounts shared with them. Amounts are converted to the family currency. A currency with no exchange rate is left out and the page says so. Amounts due round down to the currency unit.
+Only accounts the user **owns** are counted, not accounts shared with them. Amounts are converted to the family currency. If a required exchange rate is missing, the dashboard and personal summary pause and the Zakat page identifies the currency. The last calculated years stay in place until the rate becomes available. Amounts due round down to the currency unit.
 
 ## Feature switches
 
@@ -87,12 +87,13 @@ Each part below has its own switch in **Settings > Preferences > Zakat experimen
 - A payment (`ZakatPayment`) is planned or already given, in money or goods, with an optional recipient. Instalments are monthly payments of equal parts.
 - Payments given are a credit. Completed years are closed with it, oldest first, once it covers one in full. What is left over counts towards the next year end.
 - Paying more than is due follows the school's limit on early payment, and needs the nisab to be owned.
-- "Pay Zakat" records only what is left after the credit.
+- **Record payment** defaults to the remaining amount for completed years. When both completed and running years are payable, a separate action includes the optional early amount. If only an early payment is possible, the action says **Record early payment**.
+- In this [desktop example](screenshots/zakat-overview.png) and [mobile example](screenshots/zakat-mobile.png), the completed year totals $250. After $100 in credit, $150 remains due. Choosing to include $50 early brings the expense to $200. Both screenshots use test accounts with optional tabs enabled.
 - A payment that already closed a year cannot be removed.
 - Crops, family members, Fitr and planned instalments use the same "Record payment" dialog. Where there is an amount of money, the expense is added too; crops and food Fitr are paid in kind, so only logged.
-- "Pay Zakat" asks who the Zakat is for and where it was paid from: one of the owner's bank accounts, or Cash. Either way it adds an expense in the "Zakat" category and closes the year, together or not at all; a Hanafi payment ahead of the year end is recorded as a payment tied to its expense instead, and the year stays open. The recipient is free text. It records the payment in Sure; it transfers no money.
+- The user enters a recipient and chooses an account or Cash. Sure verifies the signed review under a user lock and records the expense and payment in one transaction. A Hanafi advance stays linked to its expense and leaves the year open. Sure transfers no money.
 - Cash is recorded in a Cash account, created the first time. Cash in hand cannot be below zero, so a Cash account that went negative counts as nothing in the Zakat figures instead of lowering them.
-- When a bank import later brings the same payment (same account and amount, booked within 7 days of it), Sure links it to the Zakat expense instead of adding a second one, and keeps its Zakat label and category.
+- Sure can link a later bank booking to the recorded expense when a single payment matches. See [known limitations](#known-limitations) for the matching conditions.
 - Nothing asks the owner to tick a confirmation of the intention (niyyah), and none is stored. The rules file (`docs/zakat/ZAKAT_INDIVIDUAL_RULES_EN_v5.md`, sections 12.5 and 15.2) still lists the intention as a condition of Zakat and recommends a required field.
 
 ## What if
@@ -193,6 +194,23 @@ A child's or ward's money and Zakat al-Fitr are covered: see Family and Zakat al
 
 Why it is built this way, and what was considered instead: [decisions](zakat/DECISIONS.md).
 
+### From an account update to a payment
+
+1. After an account sync or daily refresh, [Refresh](../app/models/zakat/refresh.rb) updates the stored years for each eligible user. [Tracker](../app/models/zakat/tracker.rb) keeps the calculation separate from the payment record.
+2. The dashboard and Zakat page read [Overview](../app/models/zakat/overview.rb). The forecast includes eligible running years and deducts only the credit left after completed years. Automatic requests render just the summary or the detailed figures.
+3. [Review](../app/models/zakat/payments/review.rb) signs the selected years, amounts, currency and credit. [Donation](../app/models/zakat/payments/donation.rb) checks the review again under a lock. A changed amount or allocation requires a fresh review.
+
+### Where to verify a decision
+
+Section numbers refer to the [team research document](zakat/ZAKAT_INDIVIDUAL_RULES_EN_v5.md). The tests verify the implementation against those assumptions.
+
+| Decision | Research section | Code | Tests |
+| --- | --- | --- | --- |
+| Which threshold applies? | 3 | [Nisab](../app/models/zakat/assessment/nisab.rb) | [Worked examples](../test/models/zakat/rules_vectors_test.rb) |
+| When does a year start or reset? | 4 | [Replay](../app/models/zakat/hawl/replay.rb) | [Year tracking](../test/models/zakat/tracker_test.rb) |
+| How are currencies and credit handled? | 5.18 and 7 | [Tracker](../app/models/zakat/tracker.rb) | [Invariants](../test/models/zakat/invariants_test.rb) |
+| What does the user agree to record? | 7 and the payment review design | [Payment review](../app/models/zakat/payments/review.rb) | [User journey](../test/controllers/zakat_controller_test.rb) and [concurrent submissions](../test/models/zakat/payments/donation_concurrency_test.rb) |
+
 ## Running the tests
 
 On a fresh clone the test database and the stylesheet must exist first (page tests fail without it):
@@ -200,7 +218,7 @@ On a fresh clone the test database and the stylesheet must exist first (page tes
 ```bash
 RAILS_ENV=test bin/rails db:setup
 bin/rails tailwindcss:build
-bin/rails test test/models/zakat test/controllers/zakat_controller_test.rb test/controllers/zakat_planning_controller_test.rb test/controllers/zakat_flags_test.rb test/controllers/pages_controller_test.rb
+bin/rails test test/models/zakat test/controllers/zakat_*_test.rb test/controllers/pages_controller_test.rb
 ```
 
 `test/models/zakat/invariants_test.rb` checks properties that must hold for every school and calendar (see decision 9). `test/models/zakat/rules_vectors_test.rb` holds the worked examples of the rules file (28 and 29 are in `rules_test.rb`). Skipped or absent examples are the out-of-scope ones. `.github/workflows/zakat.yml` runs the tests, rubocop and Brakeman on push.

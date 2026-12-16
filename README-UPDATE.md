@@ -36,6 +36,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 26 | Explain the remaining balance first | The calculation now starts with completed years and the credit actually used |
 | 27 | Refresh only the section that changed | Each automatic refresh now renders only the requested section |
 | 28 | Let people start the tour when ready | The tour now starts from a visible Show me around button |
+| 29 | Make the review easy to follow | The main README now explains the changes with a payment example |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -646,15 +647,6 @@ The rules file is the reference for every ruling, and it states both rules with 
 (line 122 for money received, section 7 for paying early). Payments as credit already existed
 for instalments, so the Hanafi case reuses that path instead of adding a new one.
 
-## Before running this version
-
-Run the new migrations once. They move your settings into the new table (section 10) and
-add the time the figures were last worked out (section 17):
-
-```
-bin/rails db:migrate
-```
-
 ## 23. Pause unreliable totals
 
 A missing exchange rate now pauses the dashboard and personal payment summaries. Previously, a stored amount could lead someone through a form that the server would reject. The explanation and payment dialog now identify the missing currency before asking for payment details.
@@ -684,3 +676,16 @@ only its requested frame and skips unrelated tabs.
 ## 28. Let people start the tour when ready
 
 The tour now starts from a visible Show me around button. The previous prompt covered the amount on small screens and could switch a direct link back to Overview. Help actions sit below the summary. The panel fits narrow phones, supports Escape and returns focus when closed.
+
+## 29. Make the review easy to follow
+
+The main README now explains the changes with a payment example. Desktop and mobile previews use test accounts. The technical guide links decisions to the research, implementation and regression tests.
+
+## Before running this version
+
+Run the new migrations once. They move your settings into the new table (section 10) and
+add the time the figures were last worked out (section 17):
+
+```
+bin/rails db:migrate
+```
