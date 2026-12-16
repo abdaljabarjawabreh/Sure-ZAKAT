@@ -17,17 +17,40 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to settings_preferences_path
   end
 
-  test "the page tour opens by itself until it has been shown once, and the help button stays" do
+  test "the page offers the tour on demand and remembers when it was used" do
     get zakat_path
-    assert_select "[data-controller='zakat-tour'][data-zakat-tour-auto-value='true'][data-zakat-tour-seen-url-value='#{tour_seen_zakat_path}']"
+    assert_select "[data-controller='zakat-tour'][data-zakat-tour-first-visit-value='true'][data-zakat-tour-seen-url-value='#{tour_seen_zakat_path}']"
+
+    assert_select "button[data-action='zakat-tour#start'][aria-expanded=false]", text: "Show me around"
+    assert_select "#zakat-tour-panel.hidden"
+    assert_select "header [data-testid=zakat-ask-scholar]", count: 0
+    assert_select "[data-testid=zakat-ask-scholar]"
 
     post tour_seen_zakat_path
     assert_response :no_content
     assert @user.reload.zakat_settings.tour_seen?
 
     get zakat_path
-    assert_select "[data-controller='zakat-tour'][data-zakat-tour-auto-value='false']"
+    assert_select "[data-controller='zakat-tour'][data-zakat-tour-first-visit-value='false']"
     assert_select "button[data-action='zakat-tour#start']"
+  end
+
+  test "help below the summary respects both assistant switches" do
+    User.any_instance.stubs(:ai_available?).returns(true)
+    @user.update!(ai_enabled: true)
+    get zakat_path
+    assert_select "form[action=?] [data-testid=zakat-ask-assistant]", chats_path
+    assert_select "input[name=?][value=?]", "chat[content]", I18n.t("zakat.show.ask_assistant_prompt")
+
+    @user.zakat_settings.update_preferences(assistant_enabled: false)
+    get zakat_path
+    assert_select "[data-testid=zakat-ask-assistant]", count: 0
+
+    @user.zakat_settings.update_preferences(assistant_enabled: true)
+    @user.update!(ai_enabled: false)
+    get zakat_path
+    assert_select "[data-testid=zakat-ask-assistant]", count: 0
+    assert_select "[data-testid=zakat-ask-scholar]"
   end
 
   test "showing the page doesn't record the tour as seen" do

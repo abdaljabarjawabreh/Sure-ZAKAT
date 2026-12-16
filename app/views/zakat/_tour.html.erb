@@ -1,5 +1,5 @@
 <%# The step panel for zakat-tour; the steps themselves are the data-tour-step elements on the page. %>
-<div class="hidden fixed bottom-4 right-4 z-50 w-80 lg:w-96 max-w-full" data-zakat-tour-target="panel" role="region" aria-live="polite" aria-label="<%= t("zakat.tour.label") %>">
+<div id="zakat-tour-panel" tabindex="-1" class="hidden fixed bottom-4 inset-x-4 sm:left-auto sm:w-80 lg:w-96 z-50 max-h-screen overflow-y-auto" data-zakat-tour-target="panel" role="region" aria-live="polite" aria-label="<%= t("zakat.tour.label") %>">
   <%= render DS::Card.new(class: "gap-3") do %>
     <div class="flex items-center justify-between gap-2">
       <p class="text-xs text-secondary" data-zakat-tour-target="counter"></p>

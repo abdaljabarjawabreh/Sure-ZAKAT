@@ -10,7 +10,7 @@ class has one job. Each section below explains the problem, what I did and why.
 |---|---|---|
 | 1 | Web search respects "No AI" | Zakat questions go to Google only when the user has AI on |
 | 2 | Zakat on the dashboard | Its own box, which can be moved, hidden or collapsed |
-| 3 | Tour on the first visit | The page tour opens by itself once |
+| 3 | First version of the tour | Superseded by the optional tour in section 28 |
 | 4 | Paying is one step | Paying adds an expense, offers cash, and avoids a double entry |
 | 5 | Payment button rules | The button only shows when there is something to pay |
 | 6 | Same amount everywhere | The dashboard and the Zakat page agree |
@@ -35,6 +35,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 25 | Give the dashboard and overview one forecast | Both screens now show all running years after unused credit |
 | 26 | Explain the remaining balance first | The calculation now starts with completed years and the credit actually used |
 | 27 | Refresh only the section that changed | Each automatic refresh now renders only the requested section |
+| 28 | Let people start the tour when ready | The tour now starts from a visible Show me around button |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -91,26 +92,9 @@ The dashboard already has a system for its boxes, so I used it instead of invent
 new. The card itself didn't change, only where it lives. The balance sheet is back to exactly
 how Sure has it, which also makes future updates from Sure easier to merge.
 
-## 3. The Zakat tour opens by itself on the first visit
+## 3. First version of the tour
 
-### The problem
-
-The Zakat page has a step-by-step tour that explains the figures, but it only started if you
-found and clicked the small (?) button in the corner. New users, who need it most, mostly never
-saw it.
-
-### What I did
-
-The first time someone opens the Zakat page, the tour starts by itself. After that it never
-pops up again, and the (?) button stays so anyone can replay it.
-
-### Why this way
-
-I thought about showing the button only on the first visit, but then anyone who skipped the
-tour could never get it back. Opening it once by itself and keeping the button gives new users
-the help without getting in the way of everyone else. The app remembers the tour was shown as
-soon as it opens, not when it ends, so reloading the page halfway through doesn't start it
-again.
+The first version opened automatically once to make help easier to find. After testing the layout on small screens, I replaced it with the visible tour button described in section 28.
 
 ## 4. Paying Zakat is one step, and it shows up in your transactions
 
@@ -696,3 +680,7 @@ refresh responses together dropped from 161,236 to 20,556 bytes of uncompressed
 HTML in a local Rails integration test (about 87% less). The refresh interval
 is still one minute. The regression test checks that each response contains
 only its requested frame and skips unrelated tabs.
+
+## 28. Let people start the tour when ready
+
+The tour now starts from a visible Show me around button. The previous prompt covered the amount on small screens and could switch a direct link back to Overview. Help actions sit below the summary. The panel fits narrow phones, supports Escape and returns focus when closed.

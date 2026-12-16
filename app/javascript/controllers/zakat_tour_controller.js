@@ -3,11 +3,11 @@ import { Controller } from "@hotwired/stimulus";
 // A step-by-step tour of the Zakat page. Elements to explain carry
 // data-tour-step with data-tour-title and data-tour-body; the first step is a
 // welcome with no element. The tour is non-modal so the highlighted element
-// stays visible. On a first visit it opens by itself, once; the help button
-// replays it.
+// stays visible. Only an explicit request starts the tour.
 export default class extends Controller {
   static targets = [
     "panel",
+    "trigger",
     "counter",
     "title",
     "body",
@@ -20,23 +20,24 @@ export default class extends Controller {
     counter: String,
     welcomeTitle: String,
     welcomeBody: String,
-    auto: Boolean,
+    firstVisit: Boolean,
     seenUrl: String,
   };
-
-  connect() {
-    if (!this.autoValue) return;
-
-    this.autoValue = false;
-    this.start();
-    this.markSeen();
-  }
 
   disconnect() {
     this.stop();
   }
 
   start() {
+    if (this.keydown) {
+      this.stop();
+      return;
+    }
+    if (this.firstVisitValue) {
+      this.firstVisitValue = false;
+      this.markSeen();
+    }
+
     // The elements live on the Overview tab.
     this.element.querySelector('[role="tab"][data-id="overview"]')?.click();
 
@@ -56,6 +57,8 @@ export default class extends Controller {
     ];
     this.index = 0;
     this.panelTarget.classList.remove("hidden");
+    this.triggerTarget.setAttribute("aria-expanded", "true");
+    this.panelTarget.focus({ preventScroll: true });
     this.keydown = (event) => {
       if (event.key === "Escape") this.stop();
     };
@@ -66,8 +69,6 @@ export default class extends Controller {
     this.show();
   }
 
-  // Recorded when the tour opens, not when it ends, so a reload mid-tour
-  // doesn't open it again.
   async markSeen() {
     const csrfToken = document.querySelector('meta[name="csrf-token"]');
 
@@ -90,6 +91,10 @@ export default class extends Controller {
     this.clearHighlight();
     this.observer?.disconnect();
     if (this.keydown) document.removeEventListener("keydown", this.keydown);
+    if (this.hasTriggerTarget) {
+      this.triggerTarget.setAttribute("aria-expanded", "false");
+      if (this.keydown && this.element.isConnected) this.triggerTarget.focus();
+    }
     this.keydown = null;
     if (this.hasPanelTarget) this.panelTarget.classList.add("hidden");
   }
