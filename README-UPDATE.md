@@ -28,6 +28,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 18 | Inputs passed in, rules tested as invariants | The calculator takes the day, prices and rates; 9 invariant tests; decisions written down |
 | 19 | Gaps from a second review | Missing rates hold the years; rulebook search respects "No AI"; bank imports need evidence; docs fixed |
 | 20 | Background refresh per family | The daily run queues one job per family; a refresh during another one waits instead of being dropped |
+| 21 | Animal payment dialog only reads | A `HEAD` request no longer works the herd years out; the GitHub check passes again |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -574,6 +575,32 @@ Fanning out per family is the pattern `ZakatRemindersJob` already uses per user,
 matches the codebase. Installing the middleware for all of Sure would change 15 jobs that
 are not Zakat's, so I left that as a separate decision and wrote it down in
 [`docs/zakat/DECISIONS.md`](docs/zakat/DECISIONS.md) (decision 7).
+
+## 21. The animal payment dialog only reads
+
+### The problem
+
+GitHub's `zakat` check failed on its Brakeman step after section 17. The animal payment
+controller skipped working the herd years out only when `request.get?` was true. Rails routes
+a `HEAD` request like a `GET`, but `request.get?` is false for it, so a `HEAD` request to the
+dialog still recalculated and wrote to the database. Brakeman flags this as HTTP verb
+confusion. Locally I had run Brakeman with `-w2`, which hides low-confidence warnings, so it
+looked clean while the check, which runs plain `bin/brakeman`, failed.
+
+### What I did
+
+- The controller now works the herd years out only when recording a payment
+  (`action_name == "create"`), whatever the request method.
+- Local checks now run Brakeman the same way the GitHub workflow does.
+
+### Tests
+
+- Opening the animal payment dialog, by `GET` or `HEAD`, never recalculates the herd years.
+
+### Why this way
+
+Checking the action says what is meant: only recording writes. Listing the read-only request
+methods would break again the next time a method behaves like a `GET`.
 
 ## Before running this version
 

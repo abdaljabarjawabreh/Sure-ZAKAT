@@ -281,6 +281,18 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert ZakatPayment.exists?(payment.id)
   end
 
+  test "opening the animal payment dialog never works the herd years out" do
+    account("Flock", 0, OtherAsset.new(zakat_category: "sheep", zakat_grazing_status: "grazing", zakat_quantity: 130, zakat_held_since: Date.current - 400))
+    refresh
+    year = @user.zakat_herd_years.find_by!(status: "due")
+
+    Zakat::HerdTracker.any_instance.expects(:refresh!).never
+    get new_zakat_herd_payment_path(year_id: year.id)
+    assert_response :success
+    head new_zakat_herd_payment_path(year_id: year.id)
+    assert_response :success
+  end
+
   test "gives animals in parts" do
     account("Flock", 0, OtherAsset.new(zakat_category: "sheep", zakat_grazing_status: "grazing", zakat_quantity: 130, zakat_held_since: Date.current - 400))
     refresh
