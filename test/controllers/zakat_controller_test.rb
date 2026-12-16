@@ -35,7 +35,30 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_not @user.reload.zakat_settings.tour_seen?
   end
 
+  test "an empty account list explains how to start" do
+    get zakat_path
+    assert_select "[data-testid=zakat-status]", text: "No accounts to calculate"
+    assert_select "#zakat_summary a[href=?]", accounts_path
+    assert_no_payment_actions
+  end
+
+  test "the dashboard and summary forecast all running years after credit" do
+    cash(12_000)
+    @user.zakat_tracking.update_evaluated_on(Date.current)
+    [ 10_000, 2_000 ].each_with_index do |amount, offset|
+      @user.zakat_cycles.create!(started_on: Date.current - offset, ends_on: Date.current + 354 - offset, calendar: "hijri",
+                                 status: "active", lot_net: amount)
+    end
+    @user.zakat_payments.create!(status: "paid", paid_on: Date.current, amount: 100, currency: @family.currency)
+    get root_path
+    assert_select "[data-testid=dashboard-zakat]", /\$200\.00/
+    get zakat_path
+    assert_select "[data-testid=zakat-status]", text: "Nothing due today"
+    assert_select "#zakat_summary dd", text: "$200.00"
+  end
+
   test "no year starts below the nisab" do
+    cash(100)
     get zakat_path
     assert_response :success
     assert_empty @user.zakat_cycles

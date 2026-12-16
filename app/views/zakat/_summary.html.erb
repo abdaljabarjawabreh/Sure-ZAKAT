@@ -2,13 +2,14 @@
 <% money = ->(value) { format_money(Money.new(value, calc.currency)) } %>
 <% threshold = calc.threshold %>
 <% credit = tracker.credit %>
+<% status = @overview.money_status %>
 <div class="space-y-4">
   <%= render DS::Card.new(class: "gap-4", data: tour.("amount")) do %>
     <div class="grid grid-cols-1 @2xl:grid-cols-2 gap-5 items-center">
       <div class="space-y-3 min-w-0">
-        <%= render "zakat/heading", icon: "hand-coins", title: t("zakat.show.amount_title") %>
-        <p class="text-4xl font-semibold tracking-tight tabular-nums text-primary privacy-sensitive break-all" data-testid="zakat-due-now"><%= money.(@overview.remaining_due) %></p>
-        <% if @overview.remaining_due.positive? %>
+        <%= render "zakat/heading", icon: "hand-coins", title: status == :due ? t("zakat.show.amount_title") : t(".status_title") %>
+        <% if status == :due %>
+          <p class="text-4xl font-semibold tracking-tight tabular-nums text-primary privacy-sensitive break-all" data-testid="zakat-due-now"><%= money.(@overview.remaining_due) %></p>
           <div class="space-y-2">
             <% if credit.positive? %>
               <div class="h-2 rounded-full bg-surface-inset overflow-hidden privacy-sensitive" aria-hidden="true">
@@ -18,8 +19,11 @@
             <% end %>
             <p class="text-sm text-secondary"><%= t(".completed", count: @overview.due_years.size, date: format_date(@overview.due_years.first.ends_on)) %></p>
           </div>
-        <% elsif credit.positive? %>
-          <p class="text-sm text-secondary privacy-sensitive"><%= t(".advance", amount: money.(credit)) %></p>
+        <% else %>
+          <p class="text-2xl font-semibold tracking-tight text-primary" data-testid="zakat-status"><%= t(".statuses.#{status}") %></p>
+          <% if tracker.advance_credit.positive? %>
+            <p class="text-sm text-secondary privacy-sensitive"><%= t(".advance", amount: money.(tracker.advance_credit)) %></p>
+          <% end %>
         <% end %>
         <div class="text-sm font-medium text-primary">
           <%= render "zakat/why_link", item: "money_due", text: t(".explain") %>
@@ -32,37 +36,39 @@
       </div>
 
       <div class="min-w-0 rounded-lg bg-container-inset p-4 space-y-3">
-        <% if @overview.expected_amount.positive? %>
+        <% if status == :empty %>
+          <p class="text-sm text-secondary"><%= t(".empty_hint") %></p>
+          <%= render DS::Link.new(text: t(".accounts"), href: accounts_path, variant: :outline, data: { turbo_frame: "_top" }) %>
+        <% elsif status == :unavailable %>
+          <%= render DS::Alert.new(message: t("zakat.show.price_unavailable"), variant: :warning) %>
+        <% elsif @overview.expected_amount.positive? %>
           <dl>
-            <%= render DS::DetailRow.new(label: t(".estimate"), value: money.(@overview.expected_amount), value_class: "font-semibold privacy-sensitive tabular-nums break-all", class: "flex-wrap") %>
+            <%= render DS::DetailRow.new(label: t(".estimate"), value: money.(@overview.forecast), value_class: "font-semibold privacy-sensitive tabular-nums break-all", class: "flex-wrap") %>
           </dl>
           <% if @overview.early_only && @overview.payable.positive? %>
             <p class="text-sm text-secondary privacy-sensitive"><%= t(".optional", amount: money.(@overview.payable)) %></p>
-          <% elsif @overview.remaining_due.zero? && credit >= @overview.expected_amount %>
+          <% elsif status == :covered %>
             <p class="text-sm text-secondary"><%= t(".covered") %></p>
           <% else %>
             <p class="text-xs text-secondary"><%= t(".estimate_hint") %></p>
           <% end %>
         <% elsif @overview.remaining_due.positive? %>
           <p class="text-sm text-primary"><%= t(".due_hint") %></p>
-        <% elsif !threshold %>
-          <%= render DS::Alert.new(message: t("zakat.show.price_unavailable"), variant: :warning) %>
         <% elsif !calc.nisab_reached? %>
-          <p class="text-sm font-medium text-primary"><%= t("zakat.show.nisab_not_reached") %></p>
           <p class="text-sm text-secondary privacy-sensitive"><%= t(".shortfall", amount: money.(insights.nisab_gap)) %></p>
         <% else %>
           <p class="text-sm text-secondary"><%= t(".no_completed") %></p>
         <% end %>
         <% if @overview.payable.positive? %>
           <div class="flex flex-wrap gap-2">
-            <%= render DS::Link.new(text: t(@overview.early_only ? "zakat.show.donate_early" : "zakat.show.donate"), icon: "hand-heart", class: "grow justify-center", href: donation_zakat_path, variant: :primary, frame: :modal) %>
-            <% if Current.user.zakat_settings.planning_enabled? %>
+            <%= render DS::Link.new(text: t(@overview.early_only ? "zakat.show.donate_early" : "zakat.show.donate"), icon: "hand-heart", class: "grow justify-center", href: donation_zakat_path, variant: (@overview.early_only ? :outline : :primary), frame: :modal) %>
+            <% if !@overview.early_only && Current.user.zakat_settings.planning_enabled? %>
               <%= render DS::Link.new(text: t("zakat.show.pay_in_parts"), href: zakat_path(tab: "payments"), class: "grow justify-center", variant: :outline, data: { turbo_frame: "_top" }) %>
             <% end %>
           </div>
           <% if @overview.mixed_payment %>
             <%= render DS::Link.new(text: t(".include_early", total: money.(@overview.payable), early: money.(@overview.optional_early_amount)),
-                                    href: donation_zakat_path(include_early: 1), variant: :outline, frame: :modal, class: "privacy-sensitive") %>
+                                    href: donation_zakat_path(include_early: 1), variant: :default, wrap: true, frame: :modal, class: "privacy-sensitive wrap-anywhere") %>
           <% end %>
           <p class="text-xs text-secondary"><%= t("zakat.donation.note") %></p>
         <% elsif @overview.early_payment_on %>
@@ -86,42 +92,43 @@
     <% end %>
   <% end %>
 
-  <div class="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
-    <%= render DS::Card.new(class: "gap-4", data: tour.("days")) do %>
-      <div class="flex flex-wrap justify-between items-center gap-2">
-        <%= render "zakat/heading", icon: "calendar-clock", title: t(".hawl") %>
-        <span class="text-xs text-secondary"><%= render "zakat/why_link", item: "year", text: t(".about_hawl") %></span>
-      </div>
-      <% if cycle %>
-        <div class="flex items-center gap-4">
-          <%= render DS::ProgressRing.new(percent: cycle.due? ? 100 : [ cycle.percent_elapsed, 99 ].min, tone: cycle.due? ? :warning : :success, label: t("zakat.show.year_progress")) %>
-          <div class="min-w-0 space-y-1">
+  <% unless status == :empty %>
+    <div class="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
+      <%= render DS::Card.new(class: "gap-4", data: tour.("days")) do %>
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <%= render "zakat/heading", icon: "calendar-clock", title: t(".hawl") %>
+          <span class="text-xs text-secondary"><%= render "zakat/why_link", item: "year", text: t(".about_hawl") %></span>
+        </div>
+        <% if cycle %>
+          <div class="space-y-2">
             <p class="text-xl font-semibold text-primary"><%= cycle.due? ? t(".ended") : t(".remaining", count: cycle.days_left) %></p>
             <p class="text-sm text-secondary"><%= format_date(cycle.started_on) %> – <%= format_date(cycle.ends_on) %></p>
+            <% unless cycle.due? %>
+              <div class="h-1.5 rounded-full bg-surface-inset overflow-hidden" aria-hidden="true">
+                <div class="h-full rounded-full bg-success" style="width: <%= cycle.percent_elapsed.clamp(0, 99) %>%"></div>
+              </div>
+            <% end %>
           </div>
-        </div>
-      <% else %>
-        <p class="text-sm text-secondary"><%= t("zakat.show.timer_starts_at_nisab") %></p>
+        <% else %>
+          <p class="text-sm text-secondary"><%= t("zakat.show.timer_starts_at_nisab") %></p>
+        <% end %>
       <% end %>
-    <% end %>
 
-    <%= render DS::Card.new(class: "gap-4", data: tour.("nisab")) do %>
-      <div class="flex flex-wrap justify-between items-center gap-2">
-        <%= render "zakat/heading", icon: "scale", title: t("zakat.show.nisab_title") %>
-        <span class="text-xs text-secondary"><%= render "zakat/why_link", item: "net_wealth", text: t(".about_nisab") %></span>
-      </div>
-      <% if threshold %>
-        <div class="flex items-center gap-4">
-          <%= render DS::ProgressRing.new(percent: calc.nisab_reached? ? 100 : [ insights.nisab_percent, 99 ].min, tone: calc.nisab_reached? ? :success : :warning, label: t("zakat.show.nisab_progress")) %>
-          <div class="min-w-0 space-y-1">
-            <p class="text-xl font-semibold text-primary privacy-sensitive break-all"><%= money.(calc.net_wealth) %></p>
-            <p class="text-sm text-secondary privacy-sensitive"><%= t(".threshold", amount: money.(threshold)) %></p>
-            <p class="text-xs text-secondary"><%= t(calc.nisab_reached? ? "zakat.show.nisab_reached" : "zakat.show.nisab_not_reached") %></p>
-          </div>
+      <%= render DS::Card.new(class: "gap-4", data: tour.("nisab")) do %>
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <%= render "zakat/heading", icon: "scale", title: t("zakat.show.nisab_title") %>
+          <span class="text-xs text-secondary"><%= render "zakat/why_link", item: "net_wealth", text: t(".about_nisab") %></span>
         </div>
-      <% else %>
-        <p class="text-sm text-secondary"><%= t(".unknown") %></p>
+        <% if threshold %>
+          <dl class="space-y-2 tabular-nums">
+            <%= render DS::DetailRow.new(label: t(".eligible"), value: money.(calc.net_wealth), value_class: "font-semibold privacy-sensitive", class: "flex-wrap") %>
+            <%= render DS::DetailRow.new(label: t(".limit"), value: money.(threshold), value_class: "privacy-sensitive", class: "flex-wrap") %>
+          </dl>
+          <p class="text-sm text-secondary"><%= t(calc.nisab_reached? ? "zakat.show.nisab_reached" : "zakat.show.nisab_not_reached") %></p>
+        <% else %>
+          <p class="text-sm text-secondary"><%= t(".unknown") %></p>
+        <% end %>
       <% end %>
-    <% end %>
-  </div>
+    </div>
+  <% end %>
 </div>

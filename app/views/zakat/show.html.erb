@@ -114,7 +114,7 @@
             <%= render DS::Card.new(class: "gap-4", data: tour.("wealth")) do %>
               <div class="flex items-center justify-between gap-2">
                 <%= render "zakat/heading", icon: "wallet", title: t(".wealth_title") %>
-                <%= render DS::Pill.new(label: calc.nisab_reached? ? t(".nisab_reached") : t(".nisab_not_reached"), tone: calc.nisab_reached? ? :green : :neutral) if nisab %>
+                <%= render DS::Pill.new(label: calc.nisab_reached? ? t(".nisab_reached") : t(".nisab_not_reached"), tone: calc.nisab_reached? ? :green : :neutral) if nisab && !@overview.tracker.held? %>
               </div>
 
               <% if calc.unconverted_currencies.any? %>
@@ -142,7 +142,7 @@
             <%= render DS::Card.new(class: "gap-4", data: tour.("due")) do %>
               <%= render "zakat/heading", icon: "coins", title: t(".due_title") %>
               <div class="space-y-3">
-                <%= render "zakat/due_row", icon: "banknote", label: t(".money_due", rate: rate_label), value: format_money(Money.new(@overview.remaining_due, currency)), why: "money_due" %>
+                <%= render "zakat/due_row", icon: "banknote", label: t(".money_due", rate: rate_label), value: (@overview.tracker.held? ? t("zakat.summary.paused") : format_money(Money.new(@overview.remaining_due, currency))), why: "money_due" %>
                 <% @overview.herds.each do |herd| %>
                   <%= render "zakat/due_row", icon: "paw-print",
                       label: t(".herd_label", name: herd.name, category: t("zakat.categories.#{herd.category}"), count: herd.count),

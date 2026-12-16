@@ -3,7 +3,6 @@
 <% paid, planned = payments.partition(&:paid?) %>
 <% planned = planned.sort_by(&:planned_on) %>
 <% due = tracker.due_amount.to_d %>
-<% expected = tracker.expected_amount %>
 <% planned_totals = planned.group_by(&:currency).transform_values { |group| group.sum(&:amount) } %>
 <div class="space-y-4">
   <%= render DS::Card.new(class: "gap-4") do %>
@@ -27,7 +26,9 @@
         <div class="space-y-3 rounded-lg bg-container-inset p-4">
           <dl class="space-y-2 tabular-nums">
             <%= render DS::DetailRow.new(label: t(".advance_title"), value: money.(tracker.advance_credit), value_class: "font-semibold privacy-sensitive", class: "flex-wrap") %>
-            <%= render DS::DetailRow.new(label: t("zakat.summary.estimate"), value: money.(expected), value_class: "privacy-sensitive", class: "flex-wrap") %>
+            <% if tracker.calculator.threshold %>
+              <%= render DS::DetailRow.new(label: t("zakat.summary.estimate"), value: money.(@overview.forecast), value_class: "privacy-sensitive", class: "flex-wrap") %>
+            <% end %>
           </dl>
           <div class="text-xs text-secondary"><%= render "zakat/why_link", item: "already_paid", text: tracker.advance_allowed? ? t(".advance_allowed") : t(".advance_not_allowed") %></div>
         </div>

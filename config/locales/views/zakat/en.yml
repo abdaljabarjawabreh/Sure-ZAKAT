@@ -55,8 +55,20 @@ en:
       explain: How was this calculated?
       worked_out: "Worked out %{time} ago."
       updating: Bringing the figures up to date…
-      estimate: Year-end estimate
-      optional: "Nothing is due today. You can record %{amount} early."
+      estimate: Future estimate after credit
+      status_title: Zakat on money
+      statuses:
+        empty: No accounts to calculate
+        unavailable: Threshold unavailable
+        covered: Estimate covered
+        running: Nothing due today
+        below: Below Nisab
+        waiting: No completed years
+      empty_hint: Add an account you own to start tracking eligible wealth.
+      accounts: View accounts
+      limit: Current threshold
+      eligible: Eligible wealth today
+      optional: "If you already paid early, you can record up to %{amount}."
       about_hawl: About Hawl
       about_nisab: About nisab
       unknown: Unable to determine the threshold
@@ -107,10 +119,10 @@ en:
       counter: "Step %{current} of %{total}"
       welcome:
         title: "Welcome to your Zakat page"
-        body: "This page keeps track of your Zakat. The Overview tab shows where you stand now. The Animals tab has a card for each kind, with its own nisab and year. Payments, What if and Family help you plan, and the Logs tab keeps everything you have paid. Let's go through each part."
+        body: "Start with what is due today. You can check which accounts count, see when your year ends and review past payments in Logs."
       days:
         title: "Days left"
-        body: "The Hawl is the year your wealth must stay at or above the nisab before Zakat is due. The ring shows how much of the year has passed, with the days left, and the dates it started and ends. Your school decides what happens if you dip below the nisab, and whether each amount you receive has its own year."
+        body: "The Hawl is your Zakat year. Check when it starts and ends and how many days remain. Your school determines how a drop below Nisab affects the year."
       amount:
         title: "Zakat due now"
         body: "The Zakat on your money now, with any animals or crops owed in kind. Recording a payment adds an expense and saves it in Logs. Early payment is optional and depends on your school."
@@ -119,7 +131,7 @@ en:
         body: "Choose what the nisab is measured by, set your own metal prices, pick the Hijri or Gregorian year, and decide how debts, interest and cryptocurrency are handled. Changes save as soon as you make them."
       nisab:
         title: "Nisab"
-        body: "The ring shows your net wealth as a share of the nisab, the least wealth on which Zakat is due. Full green means you have reached it."
+        body: "Compare today’s eligible wealth with the current Nisab threshold. Reaching the threshold can start a year. It does not mean a payment is due today."
       trend:
         title: "Wealth over the year"
         body: "Your net wealth through the last year against the nisab. While the green line stays above the orange one, your wealth is above the nisab."
@@ -136,7 +148,7 @@ en:
       title: Zakat to pay
       expected_title: Expected Zakat
       due_now: Due now
-      due_on: Due by %{date}
+      forecast_hint: All running years, after credit
     pay:
       nothing_due: There is no Zakat to pay yet.
     donation:

@@ -25,6 +25,29 @@ class Zakat::Overview
   def due_years = cycles.select(&:due?)
   def expected_amount = @expected_amount ||= tracker.expected_amount
 
+  # A forecast spans all eligible running years. Only unused credit after
+  # settling completed years can reduce it.
+  def forecast = @forecast ||= [ expected_amount - tracker.advance_credit, 0.to_d ].max
+
+  def money_status
+    return :paused if tracker.held?
+    return :due if remaining_due.positive?
+    return :empty if calculator.accounts.empty? && cycle.nil?
+    return :unavailable unless calculator.threshold
+    return :covered if expected_amount.positive? && forecast.zero?
+    return :running if cycle
+    return :below unless calculator.nisab_reached?
+
+    :waiting
+  end
+
+  def dashboard_amount
+    return unless cycle && %i[due running].include?(money_status)
+
+    amount = remaining_due.positive? ? remaining_due : forecast
+    Money.new(amount, calculator.currency) if amount.positive?
+  end
+
   # --- Payment ---
 
   def remaining_due = @remaining_due ||= tracker.remaining_due

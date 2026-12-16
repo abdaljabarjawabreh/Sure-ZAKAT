@@ -9,13 +9,13 @@
       <span class="text-sm font-medium text-primary"><%= t("zakat.summary.paused") %></span>
       <%= icon "chevron-right", size: "sm" %>
     <% else %>
-      <% amount, cycle = summary %>
+      <% amount, status = summary %>
       <div class="flex items-center gap-2">
         <%= icon "scale", size: "sm", class: "text-secondary" %>
         <div>
-          <p class="text-sm font-medium text-primary"><%= cycle.due? ? t("zakat.dashboard.title") : t("zakat.dashboard.expected_title") %></p>
+          <p class="text-sm font-medium text-primary"><%= status == :due ? t("zakat.dashboard.title") : t("zakat.dashboard.expected_title") %></p>
           <p class="text-xs text-secondary">
-            <%= cycle.due? ? t("zakat.dashboard.due_now") : t("zakat.dashboard.due_on", date: format_date(cycle.ends_on)) %>
+            <%= status == :due ? t("zakat.dashboard.due_now") : t("zakat.dashboard.forecast_hint") %>
           </p>
         </div>
       </div>

@@ -204,21 +204,14 @@ module ApplicationHelper
     }
   end
 
-  # The Zakat owed now, or else what the year ending first would come to, as
-  # [Money, cycle], :held for missing rates, or nil when there is no amount to display.
   def zakat_due_summary
-    return nil unless Current.user&.zakat_settings&.enabled?
+    return unless Current.user&.zakat_settings&.enabled?
 
-    tracker = Zakat::Tracker.new(Current.user)
-    return :held if tracker.held?
+    overview = Zakat::Overview.new(Current.user)
+    return :held if overview.tracker.held?
 
-    cycle = tracker.open_cycle
-    # Same figures as the Zakat page: what is still to pay after Zakat already given, and for a
-    # year still running, what is left after any paid ahead.
-    amount = cycle && (cycle.due? ? tracker.remaining_due : [ tracker.expected_on(cycle) - tracker.advance_credit, 0.to_d ].max)
-    return nil unless amount&.positive?
-
-    [ Money.new(amount, tracker.calculator.currency), cycle ]
+    amount = overview.dashboard_amount
+    [ amount, overview.money_status ] if amount
   end
 
   # Wrapper around I18n.l to support custom date formats

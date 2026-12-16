@@ -216,9 +216,9 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "an estimate for a running year is reduced by Zakat paid ahead" do
-    @user.zakat_settings.update_preferences(enabled: true)
+    @user.zakat_settings.update_preferences(enabled: true, nisab_basis: "silver", silver_price_override: "1")
     Zakat::Tracker.any_instance.stubs(:open_cycle).returns(stub(due?: false, ends_on: Date.current + 30))
-    Zakat::Tracker.any_instance.stubs(:expected_on).returns(250.to_d)
+    Zakat::Tracker.any_instance.stubs(:expected_amount).returns(250.to_d)
     Zakat::Tracker.any_instance.stubs(:advance_credit).returns(100.to_d)
 
     get root_path

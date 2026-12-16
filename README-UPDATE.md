@@ -32,6 +32,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 22 | Paying early, as the rules file says | Hanafi: an early payment is credit and money received joins the year; the other schools: the money paid on keeps its own date |
 | 23 | Pause unreliable totals | A missing exchange rate now pauses the dashboard and personal payment summaries |
 | 24 | Make early payment a choice | Record payment now defaults to the outstanding amount for completed years |
+| 25 | Give the dashboard and overview one forecast | Both screens now show all running years after unused credit |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -675,3 +676,7 @@ A missing exchange rate now pauses the dashboard and personal payment summaries.
 ## 24. Make early payment a choice
 
 Record payment now defaults to the outstanding amount for completed years. When another year is eligible, a separate action shows both the combined total and the optional portion. The signed review determines which years are settled, so changing a form parameter cannot add an advance.
+
+## 25. Give the dashboard and overview one forecast
+
+Both screens now show all running years after unused credit. Previously the dashboard could show only the first year. The overview distinguishes empty accounts, wealth below Nisab, running years, covered estimates and current dues. Optional advances have less visual weight, and dates and thresholds replace the two competing progress rings.
