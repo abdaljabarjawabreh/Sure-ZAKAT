@@ -45,7 +45,7 @@ class Zakat::Payments::Donation
         tracker = Zakat::Tracker.new(@user)
         tracker.refresh!
         raise Halt, :incomplete if tracker.held?
-        review = Zakat::Payments::Review.new(@user, tracker)
+        review = Zakat::Payments::Review.personal(@user, tracker, include_early: @reviewed.early.positive?)
         raise Halt, :nothing_due unless review.payable?
         raise Halt, :stale_review unless review.matches?(@reviewed)
 

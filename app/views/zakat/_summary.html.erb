@@ -53,9 +53,6 @@
         <% else %>
           <p class="text-sm text-secondary"><%= t(".no_completed") %></p>
         <% end %>
-        <% if @overview.mixed_payment %>
-          <p class="text-sm text-secondary privacy-sensitive"><%= t("zakat.show.includes_early", amount: money.(@overview.payable)) %></p>
-        <% end %>
         <% if @overview.payable.positive? %>
           <div class="flex flex-wrap gap-2">
             <%= render DS::Link.new(text: t(@overview.early_only ? "zakat.show.donate_early" : "zakat.show.donate"), icon: "hand-heart", class: "grow justify-center", href: donation_zakat_path, variant: :primary, frame: :modal) %>
@@ -63,6 +60,10 @@
               <%= render DS::Link.new(text: t("zakat.show.pay_in_parts"), href: zakat_path(tab: "payments"), class: "grow justify-center", variant: :outline, data: { turbo_frame: "_top" }) %>
             <% end %>
           </div>
+          <% if @overview.mixed_payment %>
+            <%= render DS::Link.new(text: t(".include_early", total: money.(@overview.payable), early: money.(@overview.optional_early_amount)),
+                                    href: donation_zakat_path(include_early: 1), variant: :outline, frame: :modal, class: "privacy-sensitive") %>
+          <% end %>
           <p class="text-xs text-secondary"><%= t("zakat.donation.note") %></p>
         <% elsif @overview.early_payment_on %>
           <p class="text-sm text-secondary"><%= t("zakat.show.early_payment_on", date: format_date(@overview.early_payment_on)) %></p>

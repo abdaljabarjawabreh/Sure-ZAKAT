@@ -110,24 +110,34 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "body", /outstanding Zakat for completed years/
   end
 
-  test "the dialog identifies the early portion when one payment covers both kinds of year" do
-    cash(12_000)
-    @user.zakat_tracking.update_evaluated_on(Date.current)
-    @user.zakat_cycles.create!(started_on: Date.current - 355, ends_on: Date.yesterday, calendar: "hijri",
-                               status: "due", matured_on: Date.yesterday, matured_net: 10_000)
-    @user.zakat_cycles.create!(started_on: Date.yesterday, ends_on: Date.current + 353, calendar: "hijri",
-                               status: "active", lot_net: 10_000)
-    @user.zakat_cycles.create!(started_on: Date.current, ends_on: Date.current + 354, calendar: "hijri",
-                               status: "active", lot_net: 2_000)
+  test "record payment settles only what is due even if the post requests an advance" do
+    mixed_years
+    @user.zakat_payments.create!(status: "paid", paid_on: Date.current, amount: 100, currency: @family.currency)
+    get donation_zakat_path
+    assert_select "[data-testid=zakat-payment-breakdown] dt", text: "Eligible early payment", count: 0
+    assert_select "[data-testid=zakat-payment-breakdown] dd", text: "$150.00"
+    token = css_select("input[name=review_token]").first["value"]
+    account = @family.accounts.sole
+    assert_difference "account.entries.count", 1 do
+      post donate_zakat_path, params: { recipient: "Local committee", account_id: account.id, review_token: token, include_early: "1" }
+      assert_redirected_to zakat_path(tab: "logs")
+    end
+    assert_equal 150, account.entries.order(:created_at).last.amount
+    assert @user.zakat_cycles.where(status: "active", lot_net: 2_000).exists?
+  end
+
+  test "an explicit choice includes the early portion in the reviewed expense" do
+    mixed_years
     get zakat_path
     assert_select "a[href=?]", donation_zakat_path, text: "Record payment"
-    assert_select "body", /includes an early payment/
-    get donation_zakat_path
+    assert_select "a[href=?]", donation_zakat_path(include_early: 1), text: "Record $300.00 including $50.00 early"
+    get donation_zakat_path(include_early: 1)
     assert_select "body", /This includes \$250\.00 due now and \$50\.00 paid early/
 
     @user.zakat_payments.create!(status: "paid", paid_on: Date.current, amount: 100, currency: @family.currency)
-    get donation_zakat_path
+    get donation_zakat_path(include_early: 1)
     assert_response :success
+    assert_select "button[type=submit]", text: "Record $200.00"
     assert_select "[data-testid=zakat-payment-breakdown]" do
       assert_equal [ "Completed years", "Eligible early payment", "Already paid", "Expense to record" ], css_select("dt").map { |node| node.text.strip }
       amounts = [ 250, 50, -100, 200 ].map { |amount| Money.new(amount, @family.currency).format }
@@ -384,6 +394,17 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+    def mixed_years
+      cash(12_000)
+      @user.zakat_tracking.update_evaluated_on(Date.current)
+      @user.zakat_cycles.create!(started_on: Date.current - 355, ends_on: Date.yesterday, calendar: "hijri",
+                                 status: "due", matured_on: Date.yesterday, matured_net: 10_000)
+      @user.zakat_cycles.create!(started_on: Date.yesterday, ends_on: Date.current + 353, calendar: "hijri",
+                                 status: "active", lot_net: 10_000)
+      @user.zakat_cycles.create!(started_on: Date.current, ends_on: Date.current + 354, calendar: "hijri",
+                                 status: "active", lot_net: 2_000)
+    end
+
     # The token the payment dialog hands the form, as the browser would send it back.
     def review_token
       get donation_zakat_path

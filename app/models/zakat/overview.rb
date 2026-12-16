@@ -30,7 +30,8 @@ class Zakat::Overview
   def remaining_due = @remaining_due ||= tracker.remaining_due
   def payable = @payable ||= tracker.payable_remaining
   def early_only = remaining_due.zero?
-  def mixed_payment = remaining_due.positive? && payable > remaining_due
+  def optional_early_amount = [ payable - remaining_due, 0.to_d ].max
+  def mixed_payment = remaining_due.positive? && optional_early_amount.positive?
 
   # The day paying early opens, when nothing can be paid yet only because it is too early.
   def early_payment_on

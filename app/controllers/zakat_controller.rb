@@ -66,7 +66,7 @@ class ZakatController < ApplicationController
   # Record a payment already given, including any eligible early amount. The dialog carries a signed
   # token for the figures it shows, so the payment is only recorded if they are still the current ones.
   def donation
-    prepare_payment_dialog
+    prepare_payment_dialog(include_early: params[:include_early] == "1")
     return if @tracker.held?
 
     redirect_to zakat_path, alert: t("zakat.pay.nothing_due") unless @payable.positive?
@@ -170,11 +170,11 @@ class ZakatController < ApplicationController
     # reads the stored years; recording checks them again under a lock. When that check
     # found a change, `refresh` brings the stored years up to date so the dialog shown
     # again matches. `entered` is what the user had typed, so they keep it.
-    def prepare_payment_dialog(entered: {}, refresh: false)
+    def prepare_payment_dialog(entered: {}, refresh: false, include_early: false)
       tracker = refresh ? Zakat::Refresh.call(Current.user) : Zakat::Tracker.new(Current.user)
       @tracker = tracker
       calculator = tracker.calculator
-      @review = Zakat::Payments::Review.new(Current.user, tracker)
+      @review = Zakat::Payments::Review.personal(Current.user, tracker, include_early: include_early)
       @review_token = @review.token
       @missing_currencies = calculator.unconverted_currencies
       @payable = @review.remaining
@@ -196,7 +196,7 @@ class ZakatController < ApplicationController
     # nothing was recorded. Shows the dialog again with the current figures and what was typed.
     def review_payment_again
       reviewed = Zakat::Payments::Review.reviewed(params[:review_token], Current.user)
-      prepare_payment_dialog(refresh: true, entered: { recipient: params[:recipient].to_s.strip.first(200), note: params[:note].to_s.strip.first(200), account_id: params[:account_id] })
+      prepare_payment_dialog(refresh: true, include_early: reviewed&.early&.positive?, entered: { recipient: params[:recipient].to_s.strip.first(200), note: params[:note].to_s.strip.first(200), account_id: params[:account_id] })
       return redirect_to zakat_path, alert: t("zakat.pay.nothing_due") unless @payable.positive?
 
       @reviewed = reviewed

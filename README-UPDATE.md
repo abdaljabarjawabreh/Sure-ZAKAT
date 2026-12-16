@@ -31,6 +31,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 21 | Animal payment dialog only reads | A `HEAD` request no longer works the herd years out; the GitHub check passes again |
 | 22 | Paying early, as the rules file says | Hanafi: an early payment is credit and money received joins the year; the other schools: the money paid on keeps its own date |
 | 23 | Pause unreliable totals | A missing exchange rate now pauses the dashboard and personal payment summaries |
+| 24 | Make early payment a choice | Record payment now defaults to the outstanding amount for completed years |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -670,3 +671,7 @@ bin/rails db:migrate
 ## 23. Pause unreliable totals
 
 A missing exchange rate now pauses the dashboard and personal payment summaries. Previously, a stored amount could lead someone through a form that the server would reject. The explanation and payment dialog now identify the missing currency before asking for payment details.
+
+## 24. Make early payment a choice
+
+Record payment now defaults to the outstanding amount for completed years. When another year is eligible, a separate action shows both the combined total and the optional portion. The signed review determines which years are settled, so changing a form parameter cannot add an advance.

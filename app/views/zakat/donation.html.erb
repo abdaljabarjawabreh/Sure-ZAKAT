@@ -50,7 +50,11 @@
 
         <div class="flex justify-end gap-2 pt-1">
           <%= render DS::Button.new(text: t(".cancel"), variant: :ghost, type: "button", data: { action: "DS--dialog#close" }) %>
-          <%= f.submit t(@early_only ? ".title_early" : ".confirm"), class: "cursor-pointer bg-inverse text-inverse rounded-lg px-4 py-2 text-sm font-medium hover:bg-inverse-hover" %>
+          <% if @mixed_payment %>
+            <%= render DS::Button.new(text: t(".confirm_total", amount: format_money(Money.new(@payable, @currency))), type: :submit, class: "privacy-sensitive") %>
+          <% else %>
+            <%= f.submit t(@early_only ? ".title_early" : ".confirm"), class: "cursor-pointer bg-inverse text-inverse rounded-lg px-4 py-2 text-sm font-medium hover:bg-inverse-hover" %>
+          <% end %>
         </div>
       <% end %>
     <% end %>

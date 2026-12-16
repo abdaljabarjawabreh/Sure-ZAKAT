@@ -44,6 +44,7 @@ en:
       zakat_purpose_hint: Short-term stocks count their full value, 2.5% of it. For long-term stocks you are asked whether the company pays Zakat and, if not, about the dividends you received.
   zakat:
     summary:
+      include_early: "Record %{total} including %{early} early"
       paused: Zakat calculation paused
       incomplete: Some balances could not be converted
       paid_of: "%{paid} paid of %{total}"
@@ -157,6 +158,7 @@ en:
       confirm_mixed: "This includes %{due} due now and %{early} paid early."
       note: "Sure will record an expense. No money will be transferred."
       confirm: Record payment
+      confirm_total: "Record %{amount}"
       cancel: Cancel
       choose_account: Choose where you paid from
       account_unavailable: "The account you chose is no longer available. Choose another one."
@@ -843,7 +845,6 @@ en:
       pay: Record payment
       donate: Record payment
       donate_early: Record early payment
-      includes_early: "The payment total of %{amount} includes an early payment."
       donate_hint: "Adds the payment as an expense and marks the Zakat as paid. It does not transfer money."
       year_ending: "Year ending %{date}"
       interest_matched: Transactions taken to be interest

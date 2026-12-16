@@ -32,10 +32,17 @@ class Zakat::Payments::Review
 
   def self.purpose(user) = "#{PURPOSE}/#{user.id}"
 
-  def initialize(user, tracker)
+  # Personal payments settle completed years first. When only an advance
+  # is possible, the overview already labels that action as early.
+  def self.personal(user, tracker, include_early: false)
+    new(user, tracker, due_only: !include_early && tracker.remaining_due.positive?)
+  end
+
+  def initialize(user, tracker, due_only: false)
     @user = user
     @currency = tracker.calculator.currency
     @parts = tracker.payment_parts
+    @parts = @parts.select { |cycle, _, _| cycle.due? } if due_only
     @credit = tracker.credit
     @early_is_credit = tracker.strategy.early_payment_is_credit?
   end
