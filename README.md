@@ -14,7 +14,7 @@ I found three areas that needed attention.
 
 I prioritized these problems based on their impact on users. I deliberately kept the existing feature scope and focused on making the experience more reliable, understandable, and consistent with Sure.
 
-[What I changed and why](README-UPDATE.md) · [Architecture decisions](docs/zakat/DECISIONS.md) · [How to try Zakat](README-UPDATE.md#what-i-changed-after-the-hackathon)
+[What I changed and why](README-DETAILED.md) · [Architecture decisions](docs/zakat/DECISIONS.md) · [How to try Zakat](README-DETAILED.md#what-i-changed-after-the-hackathon)
 
 ## What changed for users
 
@@ -28,7 +28,7 @@ I prioritized these problems based on their impact on users. I deliberately kept
 ## Three engineering decisions
 
 1. **Keep Zakat inside Sure.** I reused Sure's accounts, daily balances and transactions. A separate service would have needed to keep a second copy of that data in sync or request it for each calculation.
-2. **Keep Zakat current while users are away.** I used Sure's Redis-backed Sidekiq queue to refresh each family's figures after account syncs and [every day at 06:05 UTC](README-UPDATE.md#how-zakat-stays-current-when-nobody-opens-sure). A year can become due without anyone opening Sure. The page shows when the figures were calculated, and settings changes trigger an immediate recalculation.
+2. **Keep Zakat current while users are away.** I used Sure's Redis-backed Sidekiq queue to refresh each family's figures after account syncs and [every day at 06:05 UTC](README-DETAILED.md#how-zakat-stays-current-when-nobody-opens-sure). A year can become due without anyone opening Sure. The page shows when the figures were calculated, and settings changes trigger an immediate recalculation.
 3. **Check what the user reviewed.** If a second tab records $100 while a $250 confirmation is open, the user hasn't approved $150. Sure compares the signed review with a fresh calculation under a database lock and asks for confirmation again.
 
 ## Desktop and mobile
@@ -42,7 +42,7 @@ Both views use the same demo account. The amount due comes first, with the futur
 
 [Payment review tests](test/controllers/zakat_payment_review_test.rb) cover the two-tab example. [Concurrency tests](test/models/zakat/payments/donation_concurrency_test.rb) check that two simultaneous submissions of one review create a single expense. [Calculation tests](test/models/zakat/invariants_test.rb) check that recalculation preserves paid years and that credit used stays within the amount paid.
 
-The calculation rules still need review by a qualified scholar. [Remaining limitations](README-UPDATE.md#what-id-still-improve) · [GitHub checks](https://github.com/abdaljabarjawabreh/Sure-ZAKAT/actions/workflows/zakat.yml)
+The calculation rules still need review by a qualified scholar. [Remaining limitations](README-DETAILED.md#what-id-still-improve) · [GitHub checks](https://github.com/abdaljabarjawabreh/Sure-ZAKAT/actions/workflows/zakat.yml)
 
 ---
 
