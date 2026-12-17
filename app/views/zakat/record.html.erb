@@ -1,48 +1,52 @@
 <%= render DS::Dialog.new(scrollable: false, content_class: "lg:max-h-none lg:overflow-y-auto") do |dialog| %>
   <% dialog.with_header(title: @early_only ? t("zakat.show.donate_early") : @target.title) %>
   <% dialog.with_body do %>
-    <%= form_with url: @target.url, method: :post, class: "space-y-5", data: { turbo_frame: "_top" } do |f| %>
-      <%= hidden_field_tag :review_token, @review_token if @review_token %>
-      <% if @family_review %>
-        <p class="text-sm font-medium text-primary"><%= @target.name %></p>
-        <%= render "zakat/payment_breakdown", review: @family_review, missing: @missing_currencies %>
-      <% else %>
-        <div class="rounded-lg bg-container-inset p-3">
-          <p class="text-xs text-secondary"><%= @target.name %></p>
-          <p class="text-2xl font-semibold text-primary privacy-sensitive"><%= @target.amount ? format_money(Money.new(@target.amount, @target.currency)) : @target.in_kind %></p>
+    <% if @held_tracker %>
+      <%= render "zakat/paused", tracker: @held_tracker %>
+    <% else %>
+      <%= form_with url: @target.url, method: :post, class: "space-y-5", data: { turbo_frame: "_top" } do |f| %>
+        <%= hidden_field_tag :review_token, @review_token if @review_token %>
+        <% if @family_review %>
+          <p class="text-sm font-medium text-primary"><%= @target.name %></p>
+          <%= render "zakat/payment_breakdown", review: @family_review, missing: @missing_currencies %>
+        <% else %>
+          <div class="rounded-lg bg-container-inset p-3">
+            <p class="text-xs text-secondary"><%= @target.name %></p>
+            <p class="text-2xl font-semibold text-primary privacy-sensitive"><%= @target.amount ? format_money(Money.new(@target.amount, @target.currency)) : @target.in_kind %></p>
+          </div>
+        <% end %>
+
+        <% if @target.amount %>
+          <div>
+            <%= label_tag :recipient, t("zakat.donation.recipient"), class: "text-sm font-medium text-primary block mb-1" %>
+            <%= text_field_tag :recipient, @planned_payment&.recipient, class: "form-field__input w-full rounded-lg border border-secondary p-2", required: true, maxlength: 200, autocomplete: "off", placeholder: t("zakat.donation.recipient_placeholder") %>
+          </div>
+
+          <div>
+            <%= label_tag :note, t("zakat.note"), class: "text-sm font-medium text-primary block mb-1" %>
+            <%= text_field_tag :note, @planned_payment&.note, class: "form-field__input w-full rounded-lg border border-secondary p-2", maxlength: 200, autocomplete: "off" %>
+          </div>
+
+          <div>
+            <%= label_tag :account_id, t("zakat.donation.account"), class: "text-sm font-medium text-primary block mb-1" %>
+            <% options = @accounts.map { |a| [ "#{a.name} (#{format_money(a.balance_money)})", a.id ] } %>
+            <% options << [ t("zakat.donation.cash"), Zakat::Payments::Expense::CASH ] if @cash_option %>
+            <%= select_tag :account_id, options_for_select(options), prompt: t("zakat.donation.choose_account"), class: "form-field__input w-full", required: true %>
+            <% if @cash_option %>
+              <p class="text-xs text-secondary mt-1"><%= t("zakat.donation.cash_hint") %></p>
+            <% end %>
+          </div>
+
+          <p class="text-xs text-secondary"><%= t("zakat.donation.note") %></p>
+        <% else %>
+          <p class="text-xs text-secondary"><%= t("zakat.record.in_kind_hint") %></p>
+        <% end %>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <%= render DS::Button.new(text: t("zakat.donation.cancel"), variant: :ghost, type: "button", data: { action: "DS--dialog#close" }) %>
+          <%= f.submit t(@early_only ? "zakat.show.donate_early" : "zakat.donation.confirm"), class: "cursor-pointer bg-inverse text-inverse rounded-lg px-4 py-2 text-sm font-medium hover:bg-inverse-hover" %>
         </div>
       <% end %>
-
-      <% if @target.amount %>
-        <div>
-          <%= label_tag :recipient, t("zakat.donation.recipient"), class: "text-sm font-medium text-primary block mb-1" %>
-          <%= text_field_tag :recipient, @planned_payment&.recipient, class: "form-field__input w-full rounded-lg border border-secondary p-2", required: true, maxlength: 200, autocomplete: "off", placeholder: t("zakat.donation.recipient_placeholder") %>
-        </div>
-
-        <div>
-          <%= label_tag :note, t("zakat.note"), class: "text-sm font-medium text-primary block mb-1" %>
-          <%= text_field_tag :note, @planned_payment&.note, class: "form-field__input w-full rounded-lg border border-secondary p-2", maxlength: 200, autocomplete: "off" %>
-        </div>
-
-        <div>
-          <%= label_tag :account_id, t("zakat.donation.account"), class: "text-sm font-medium text-primary block mb-1" %>
-          <% options = @accounts.map { |a| [ "#{a.name} (#{format_money(a.balance_money)})", a.id ] } %>
-          <% options << [ t("zakat.donation.cash"), Zakat::Payments::Expense::CASH ] if @cash_option %>
-          <%= select_tag :account_id, options_for_select(options), prompt: t("zakat.donation.choose_account"), class: "form-field__input w-full", required: true %>
-          <% if @cash_option %>
-            <p class="text-xs text-secondary mt-1"><%= t("zakat.donation.cash_hint") %></p>
-          <% end %>
-        </div>
-
-        <p class="text-xs text-secondary"><%= t("zakat.donation.note") %></p>
-      <% else %>
-        <p class="text-xs text-secondary"><%= t("zakat.record.in_kind_hint") %></p>
-      <% end %>
-
-      <div class="flex justify-end gap-2 pt-1">
-        <%= render DS::Button.new(text: t("zakat.donation.cancel"), variant: :ghost, type: "button", data: { action: "DS--dialog#close" }) %>
-        <%= f.submit t(@early_only ? "zakat.show.donate_early" : "zakat.donation.confirm"), class: "cursor-pointer bg-inverse text-inverse rounded-lg px-4 py-2 text-sm font-medium hover:bg-inverse-hover" %>
-      </div>
     <% end %>
   <% end %>
 <% end %>

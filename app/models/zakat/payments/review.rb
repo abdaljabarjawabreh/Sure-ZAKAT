@@ -45,7 +45,11 @@ class Zakat::Payments::Review
     @parts = @parts.select { |cycle, _, _| cycle.due? } if due_only
     @credit = tracker.credit
     @early_is_credit = tracker.strategy.early_payment_is_credit?
+    @held = tracker.held?
   end
+
+  # While an account's currency has no exchange rate the years are held, so nothing can be recorded.
+  def held? = @held
 
   # Whether paying early leaves the year open, as credit towards it (Hanafi), rather than closing it.
   def early_is_credit? = @early_is_credit
@@ -64,7 +68,7 @@ class Zakat::Payments::Review
   # The same for completed years only.
   def due_remaining = [ completed - credit, 0.to_d ].max
 
-  def payable? = remaining.positive?
+  def payable? = !held? && remaining.positive?
 
   def digest = Digest::SHA256.hexdigest(canonical.to_json)
 

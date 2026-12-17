@@ -136,12 +136,13 @@ class ZakatController < ApplicationController
         return unless tracker
 
         review = Zakat::Payments::Review.new(person, tracker)
+        @held_tracker = tracker if review.held?
         @review_token = review.token
         @family_review = review
         @early_only = review.due_remaining.zero?
         @missing_currencies = tracker.calculator.unconverted_currencies
         amount = review.remaining
-        RecordTarget.new(t("zakat.record.title"), person.name, pay_zakat_dependant_path(person), amount, tracker.calculator.currency, nil) if amount.positive?
+        RecordTarget.new(t("zakat.record.title"), person.name, pay_zakat_dependant_path(person), amount, tracker.calculator.currency, nil) if amount.positive? || review.held?
       when "instalment"
         return unless user.zakat_settings.planning_enabled?
 

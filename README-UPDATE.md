@@ -38,6 +38,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 28 | Let people start the tour when ready | The tour now starts from a visible Show me around button |
 | 29 | Make the review easy to follow | The main README now explains the changes with a payment example |
 | 30 | Fix the instalment display check | The release check rejected how the decimal point was added to an instalment |
+| 31 | Family payments pause too | A missing exchange rate now also pauses a family member's payment |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -694,3 +695,26 @@ bin/rails db:migrate
 ## 30. Fix the instalment display check
 
 The release check rejected how the decimal point was added to an instalment. The display now uses a template literal. The division and rounding rules are unchanged.
+
+## 31. Family payments pause too
+
+### The problem
+
+Section 23 paused only the user's own Zakat. Recording a family member's Zakat never checked for
+a missing exchange rate, so it could be recorded from years that could not be brought up to date.
+
+### What I did
+
+The payment review now knows when the years are held, and refuses to be paid while they are. A
+family member's payment dialog shows the pause instead of the form, and submitting an older
+dialog is refused with "Nothing was recorded".
+
+### Tests
+
+- A family member is given an account in a currency with no rate: the dialog shows the pause
+  and no form, and posting the earlier review records no expense and no payment.
+
+### Why this way
+
+The check lives in the payment review, so a flow that builds one gets it rather than each
+controller remembering to check.

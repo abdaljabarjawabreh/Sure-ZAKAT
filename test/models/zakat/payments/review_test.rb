@@ -4,6 +4,7 @@ class Zakat::Payments::ReviewTest < ActiveSupport::TestCase
   ClosingStrategy = Class.new { def early_payment_is_credit? = false }
   Tracker = Struct.new(:calculator, :payment_parts, :credit) do
     def strategy = ClosingStrategy.new
+    def held? = false
   end
   Calculator = Struct.new(:currency)
 

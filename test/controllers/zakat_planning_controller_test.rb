@@ -274,6 +274,27 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_empty person.zakat_cycles.paid
   end
 
+  test "a family member's payment is paused while an exchange rate is missing" do
+    person = @user.zakat_dependants.create!(name: "Sara", relation: "spouse")
+    @cash.update!(zakat_dependant: person)
+    refresh
+    get record_zakat_path(kind: "dependant", key: person.id)
+    review = token
+    @family.accounts.create!(name: "Abroad", balance: 500, currency: "KWD", accountable: Depository.new, owner: @user, zakat_dependant: person)
+
+    get record_zakat_path(kind: "dependant", key: person.id)
+    assert_response :success
+    assert_match "No exchange rate for KWD", response.body
+    assert_select "form[action=?]", pay_zakat_dependant_path(person), count: 0
+
+    assert_no_difference [ "Entry.count", "ZakatPayment.count" ] do
+      post pay_zakat_dependant_path(person), params: { recipient: "Charity", account_id: @cash.id, review_token: review }
+    end
+    assert_redirected_to zakat_path(tab: "family")
+    assert_match "no exchange rate", flash[:alert]
+    assert_empty person.zakat_cycles.paid
+  end
+
   test "a payment already counted stays" do
     payment = @user.zakat_payments.create!(status: "paid", amount: 5, applied: 5, currency: "USD", paid_on: Date.current)
     delete zakat_payment_path(payment)
