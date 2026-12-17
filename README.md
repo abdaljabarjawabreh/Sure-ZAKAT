@@ -1,5 +1,7 @@
 # Zakat in Sure
 
+For more details, check [README-UPDATE.md](README-UPDATE.md).
+
 At the hackathon, my team added **Zakat** to Sure: it works out how much Zakat you owe from your real accounts, tracks each Zakat year (the *hawl*), and records what you paid.
 
 After the hackathon, I took a deep look at the structure of the program and its logic, and found a lot of problems with the code structure and the integrity of payments. So I started by fixing those, to make sure the application is reliable and trustworthy before anything else. I didn't add new features. I focused on three things:
@@ -7,8 +9,6 @@ After the hackathon, I took a deep look at the structure of the program and its 
 1. **The amount is right**, and the same on every screen.
 2. **Paying is safe:** what you confirm is exactly what gets recorded, once.
 3. **The code is easy to work on:** small classes, clear rules, and tests that prove the money adds up.
-
-For more details, check [README-UPDATE.md](README-UPDATE.md).
 
 ## At a glance
 
