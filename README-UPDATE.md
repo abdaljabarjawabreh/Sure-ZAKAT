@@ -37,6 +37,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 27 | Refresh only the section that changed | Each automatic refresh now renders only the requested section |
 | 28 | Let people start the tour when ready | The tour now starts from a visible Show me around button |
 | 29 | Make the review easy to follow | The main README now explains the changes with a payment example |
+| 30 | Fix the instalment display check | The release check rejected how the decimal point was added to an instalment |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -689,3 +690,7 @@ add the time the figures were last worked out (section 17):
 ```
 bin/rails db:migrate
 ```
+
+## 30. Fix the instalment display check
+
+The release check rejected how the decimal point was added to an instalment. The display now uses a template literal. The division and rounding rules are unchanged.
