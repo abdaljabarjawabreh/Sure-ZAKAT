@@ -1,18 +1,8 @@
 # What I changed after the hackathon
 
-At the hackathon we added Zakat to Sure, an open-source personal finance app. Sure works
-out how much Zakat you owe from your real accounts and tracks each Zakat year (the hawl).
-It also lets you record what you paid.
+My team built Zakat inside Sure during the hackathon. For the individual round, I focused on two risks in the payment flow. The amount could be wrong when the user opened the page, or it could change after they reviewed it.
 
-After the hackathon I went back over it on my own. I didn't add new features. I focused on
-three things:
-
-1. **The amount should be right**, and the same on every screen.
-2. **Paying should be safe.** What you confirm is exactly what gets recorded, once.
-3. **The code should be easy to work on.** Smaller classes, clear rules, and tests that
-   prove the money adds up.
-
-`README.md` has a short summary at the top. This file has the details.
+[Project summary](README.md#zakat-in-sure) · [Payment example](#what-you-confirm-is-what-gets-recorded) · [Tests](#6-tests) · [Remaining work](#what-id-still-improve)
 
 | | |
 |---|---|
@@ -27,17 +17,28 @@ been checked by a scholar yet.
 
 ---
 
-## At a glance
+## How I prioritized the work
 
-| Area | Before | Now |
+I ranked problems by what would happen if a user acted on the information Sure showed them.
+
+| Priority | Risk | Decision |
 |---|---|---|
-| Paying | Two buttons; one didn't record the expense, the other could add it twice | One **Record payment** button that saves the payment and its expense together |
-| Paying early | Added silently to a normal payment | Only when you choose it |
-| The amount | The dashboard, the Zakat page and the payment could disagree | One calculation, used everywhere |
-| Missing exchange rate | Counted as zero | Calculation paused, with a clear message |
-| Opening the page | Recalculated and saved every time | Only reads; a background job does the work |
-| Code | Calculator 791 lines, tracker 513 lines | Calculator 218, tracker 328, split into small classes |
-| Tests | Example tests | Example tests plus invariant tests: rules the money must always follow |
+| First | A missing rate could hide an entire account. A second tab could change the amount being recorded. | Pause incomplete calculations and check the reviewed amount again before saving. |
+| Next | Users could mistake a future estimate for an amount due today. | Show the balance after credit first and make early payment a separate choice. |
+| Then | Opening a page repeatedly rebuilt financial history. Changing one calculation meant working across several screens. | Move refreshes into background jobs and share calculation logic across views. |
+
+## Product and user experience
+
+A useful test case was a person who owed $250, had already paid $100 and could pay another $50 early. Could they tell what to record today without doing the arithmetic themselves?
+
+| User question | What changed |
+|---|---|
+| How much is due today? | The dashboard and overview show **$150** remaining. The overview also shows the $100 already paid. |
+| Where did that number come from? | **How was this calculated?** shows completed years and the credit applied to them. Unused credit appears separately. |
+| Will this include the future estimate? | **Record payment** covers $150. A separate link explicitly offers $200 including $50 early. Sure records an expense without transferring money. |
+| What if a rate is missing? | The Family tab hides incomplete totals, identifies the affected person and keeps other people's payment actions available. |
+| How recent are these figures? | The page shows when the calculation ran or tells the user a refresh is underway. |
+| Can I check the amount quickly on my phone? | The tour opens on request so it no longer covers the amount on first visit. |
 
 ---
 
@@ -52,10 +53,7 @@ imported the same payment, you saw it twice.
 Now there's one **Record payment** button. You choose who you paid and where the money came
 from: a bank account or cash. Sure saves the Zakat payment and the expense together.
 
-- If your bank later imports that payment, Sure links it to your entry instead of adding a
-  second one. It only does this when it's clearly the same payment: same day, or the
-  description says "Zakat" or names who you paid, and only one payment fits. A $100 grocery
-  two days later is not mistaken for a $100 Zakat payment.
+- The [bank import matcher](app/models/account/provider_import_adapter.rb) looks for a single eligible Zakat entry in the same account with the same amount and currency within a date window. It checks for a matching day or relevant words in the description. This reduces duplicates, but an unrelated purchase for the same amount on the same day can still match.
 - Cash payments go into a Cash account that Sure creates the first time.
 - The "I intend this as Zakat" tick box is gone.
 - This works the same for your own Zakat, crops, family members, Zakat al-Fitr and
@@ -67,10 +65,7 @@ Say the payment window shows $250. In another tab you record a $100 instalment, 
 back and confirm the first window. Before, Sure quietly recorded $150, an amount you never
 saw.
 
-Now the window carries a signed token of exactly what you reviewed. When you confirm, Sure
-works the amount out again and compares the two. If anything changed, nothing is saved, and
-you're shown the old and new amounts to confirm again. The amount never comes from the
-browser, and a double click records only one payment.
+The server signs the reviewed figures. At confirmation it recalculates under a database lock and compares the result with the signed review. In this example, Sure shows the change from $250 to $150 and asks for confirmation again before recording anything. The [payment review tests](test/controllers/zakat_payment_review_test.rb) cover both increases and decreases.
 
 Your own payments and family members' payments use the same review, so they follow the
 same rules.
@@ -140,7 +135,7 @@ Sure rebuilds your Zakat history from your past balances. Three things could mak
 - **A payment could be attached to the wrong year** when the history moved. It now goes to
   the closest matching year, and the choice is logged.
 
-### A missing exchange rate pauses everything
+### When an exchange rate is missing
 
 If an account's currency had no exchange rate, its money counted as **zero**. A €50,000
 account with no rate could make it look as if you were below the nisab.
@@ -154,7 +149,7 @@ Family tab, only the affected person is paused, and other people can still pay.
 
 ## 3. Speed and background work
 
-### Opening the page never changes anything
+### Reading the page without rewriting Zakat history
 
 Opening the Zakat page used to recalculate all your years and save them. The page also
 reloads itself every minute, so it was writing to the database every minute while it was
@@ -193,7 +188,7 @@ When you sign up for Sure you can choose **No AI**. Two Zakat features ignored t
   appears when AI is on.
 - **Rulebook search** could send your question to an AI model to search by meaning. It now
   goes through Sure's own AI system, which checks your setting. With AI off, it searches by
-  keyword, and nothing leaves Sure.
+  keyword locally without sending the question to an AI provider.
 
 ---
 
@@ -213,14 +208,13 @@ used them had to change.
 | `hawl/` | Keeps the Zakat years | `SingleCycle` (Hanafi), `SeparateReceipts` (other schools) |
 | `payments/` | Records and undoes payments | `Review`, `Donation`, `Expense`, `Reversal` |
 
-The calculator is now 218 lines and the tracker 328. No new class is over 125 lines.
+For example, a change to how cash is valued belongs in `valuation/`. A change to how a payment is reviewed belongs in `payments/`.
 
 ### Clear rules for a year's status
 
 A Zakat year can be running, due, paid, broken or lapsed. Before, any status could change
 to any other, so a paid year could be set back to running by mistake. Now each change has
-its own method (`mature!`, `break!`, `lapse!`, `settle!`), and a paid year can never
-change.
+its own method (`mature!`, `break!`, `lapse!`, `settle!`), and recalculation preserves paid years.
 
 ### Settings in their own table
 
@@ -254,10 +248,9 @@ Each one defaults to the live source, so nothing that already uses it changed.
 
 ## 6. Tests
 
-Every fix above has a test. Most fail on the old code and pass with the fix.
+The [payment review tests](test/controllers/zakat_payment_review_test.rb) simulate an instalment recorded in another tab. The [concurrency tests](test/models/zakat/payments/donation_concurrency_test.rb) exercise simultaneous requests. These cover different risks even when the user sees the same payment form.
 
-I also added **invariant tests**: rules the money must always follow, checked across all
-four schools, both calendars and 400 days of made-up history.
+The [invariant tests](test/models/zakat/invariants_test.rb) check financial relationships across four schools, both calendars and 400 days of simulated history.
 
 | Rule | What it means |
 |---|---|
@@ -273,8 +266,7 @@ four schools, both calendars and 400 days of made-up history.
 To check these tests really work, I put the calendar bug back on purpose. The "screens
 agree" test failed ($257.70 against $250), and it passes again with the fix.
 
-Before each push, I ran the Zakat tests, RuboCop, ERB lint and Brakeman, the same checks
-GitHub runs.
+The [Zakat workflow](.github/workflows/zakat.yml) runs tests, RuboCop and Brakeman. [View the check results on GitHub](https://github.com/abdaljabarjawabreh/Sure-ZAKAT/actions/workflows/zakat.yml).
 
 ---
 
@@ -290,9 +282,7 @@ GitHub runs.
 
 ## What I'd still improve
 
-- **A table linking each payment to the years it paid.** Right now that link lives in
-  totals and saved snapshots. A proper table would make it easy to see exactly which
-  payment settled which year. It changes how payments are stored, so I left it for later.
+- **Link payments to individual years.** Totals and saved snapshots make it hard to trace exactly which payment settled each year. A dedicated table would make that history easier to audit. I deferred this because migrating existing payments would require deciding how to handle ambiguous historical matches and checking that balances survive the migration.
 - **Web search uses its own Google key** instead of the AI provider the admin chose.
 - **Sure's job locks don't do anything yet.** The `lock:` option on Sure's background jobs
   needs a Sidekiq add-on that Sure doesn't install. Turning it on would affect 15 jobs that
