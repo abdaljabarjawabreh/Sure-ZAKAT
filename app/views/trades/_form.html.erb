@@ -62,13 +62,15 @@
         <%= form.number_field :qty, label: t(".qty"), placeholder: "10", min: 0.000000000000000001, step: "any", required: true %>
         <%= form.money_field :price, label: t(".price"), step: "any", precision: 10, required: true, default_currency: account&.currency %>
         <% if Current.user.zakat_settings.enabled? && type == "buy" %>
-          <div class="space-y-2" data-controller="zakat-fields">
-            <%= form.select :zakat_purpose,
-                ZakatSecurityPurpose::PURPOSES.map { |purpose| [ t("zakat.stock_purposes.#{purpose}"), purpose ] },
-                { label: t(".zakat_purpose"), hint: t(".zakat_purpose_hint") },
-                { data: { zakat_fields_target: "select", action: "zakat-fields#update" } } %>
-            <%= render "shared/zakat_stock_fields", form: form, dividends: :zakat_dividends, company_pays: :zakat_company_pays, outside: :zakat_dividends_outside %>
-          </div>
+          <%= render "shared/zakat_fieldset" do %>
+            <div class="space-y-2" data-controller="zakat-fields">
+              <%= form.select :zakat_purpose,
+                  ZakatSecurityPurpose::PURPOSES.map { |purpose| [ t("zakat.stock_purposes.#{purpose}"), purpose ] },
+                  { label: t(".zakat_purpose"), hint: t(".zakat_purpose_hint") },
+                  { data: { zakat_fields_target: "select", action: "zakat-fields#update" } } %>
+              <%= render "shared/zakat_stock_fields", form: form, dividends: :zakat_dividends, company_pays: :zakat_company_pays, outside: :zakat_dividends_outside %>
+            </div>
+          <% end %>
         <% end %>
         <%# A trade has one currency. A second picker here would submit its own
             model[currency] after the price's and override it, so the fee

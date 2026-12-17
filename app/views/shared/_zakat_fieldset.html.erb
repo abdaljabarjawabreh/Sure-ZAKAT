@@ -1,0 +1,7 @@
+<%# Groups an asset's or trade's Zakat fields under one heading, so they read as Zakat-only and stay apart from the account's own fields. %>
+<%= render "shared/ruler", classes: "my-4" %>
+<fieldset class="space-y-2">
+  <legend class="text-sm font-medium text-primary"><%= t("zakat.fields.title") %></legend>
+  <p class="text-sm text-secondary"><%= t("zakat.fields.intro") %></p>
+  <%= yield %>
+</fieldset>

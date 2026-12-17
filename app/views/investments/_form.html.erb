@@ -7,14 +7,16 @@
                        { label: true, prompt: t("investments.form.subtype_prompt"), include_blank: t("investments.form.none") } %>
 
     <% if Current.user.zakat_settings.enabled? %>
-      <div class="space-y-2" data-controller="zakat-fields">
-        <%= investment_form.select :zakat_purpose,
-            ZakatSecurityPurpose::PURPOSES.map { |purpose| [ t("zakat.stock_purposes.#{purpose}"), purpose ] },
-            { label: t("zakat.investment_purpose_label"), hint: t("zakat.investment_purpose_hint"), include_blank: false },
-            { data: { zakat_fields_target: "select", action: "zakat-fields#update" } } %>
-        <%= render "shared/zakat_stock_fields", form: investment_form, dividends: :zakat_dividends, company_pays: :zakat_company_pays, outside: :zakat_dividends_outside, outside_value: investment_form.object.zakat_dividends_outside,
-            company_pays_value: investment_form.object.zakat_company_pays ? "1" : "0", dividends_value: investment_form.object.zakat_dividends %>
-      </div>
+      <%= render "shared/zakat_fieldset" do %>
+        <div class="space-y-2" data-controller="zakat-fields">
+          <%= investment_form.select :zakat_purpose,
+              ZakatSecurityPurpose::PURPOSES.map { |purpose| [ t("zakat.stock_purposes.#{purpose}"), purpose ] },
+              { label: t("zakat.investment_purpose_label"), hint: t("zakat.investment_purpose_hint"), include_blank: false },
+              { data: { zakat_fields_target: "select", action: "zakat-fields#update" } } %>
+          <%= render "shared/zakat_stock_fields", form: investment_form, dividends: :zakat_dividends, company_pays: :zakat_company_pays, outside: :zakat_dividends_outside, outside_value: investment_form.object.zakat_dividends_outside,
+              company_pays_value: investment_form.object.zakat_company_pays ? "1" : "0", dividends_value: investment_form.object.zakat_dividends %>
+        </div>
+      <% end %>
     <% end %>
   <% end %>
 

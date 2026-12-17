@@ -23,6 +23,7 @@ I prioritized these problems based on their impact on users. I deliberately kept
 | After a $100 instalment on $250, the dashboard still showed $250. | The dashboard and Zakat overview both show **$150 due**. |
 | A normal payment could include another $50 early. | **Record payment** covers $150. A separate link offers $200 including the $50 advance. |
 | A missing exchange rate could make an account look empty. | Sure explains the pause and hides incomplete totals. Other family members with current figures can still record payments. |
+| Zakat questions on asset forms were mixed in with the account's fields, labelled "Purpose - Zakat". | Every asset form groups them under one **Zakat** heading, as plain questions such as "What is it used for?" |
 
 ## Three engineering decisions
 

@@ -2,70 +2,70 @@
 
 <%= render "accounts/form", account: account, url: url do |form| %>
   <% if Current.user.zakat_settings.enabled? %>
-    <%= render "shared/ruler", classes: "my-4" %>
-
     <%= form.fields_for :accountable do |asset_form| %>
-      <div class="space-y-2" data-controller="zakat-fields">
-        <%= asset_form.select :zakat_category,
-            zakat_categories_for(Current.user, asset_form.object).map { |category| [ t("zakat.categories.#{category}"), category ] },
-            { label: t("zakat.category_label"), include_blank: t("zakat.category_none") },
-            { data: { zakat_fields_target: "select", action: "zakat-fields#update" } } %>
-        <p class="hidden text-sm text-secondary" data-zakat-fields-target="section" data-show-when="gold silver jewellery">
-          <%= t("zakat.metal_value_hint") %>
-        </p>
-        <div class="hidden space-y-2" data-zakat-fields-target="section" data-show-when="camels sheep cows">
-          <%= asset_form.number_field :zakat_quantity,
-              label: t("zakat.animals_count_label"),
-              help_text: t("zakat.animals_count_hint"),
-              min: 0, step: 1 %>
-          <%= asset_form.select :zakat_grazing_status,
-              Zakat::GRAZING_STATUSES.map { |status| [ t("zakat.grazing_statuses.#{status}"), status ] },
-              { label: t("zakat.grazing_label"), include_blank: t("zakat.grazing_blank") } %>
-          <%= asset_form.date_field :zakat_held_since,
-              label: t("zakat.held_since_label"),
-              help_text: t("zakat.held_since_hint"),
-              max: Date.current %>
+      <%= render "shared/zakat_fieldset" do %>
+        <div class="space-y-2" data-controller="zakat-fields">
+          <%= asset_form.select :zakat_category,
+              zakat_categories_for(Current.user, asset_form.object).map { |category| [ t("zakat.categories.#{category}"), category ] },
+              { label: t("zakat.category_label"), include_blank: t("zakat.category_none") },
+              { data: { zakat_fields_target: "select", action: "zakat-fields#update" } } %>
+          <p class="hidden text-sm text-secondary" data-zakat-fields-target="section" data-show-when="gold silver jewellery">
+            <%= t("zakat.metal_value_hint") %>
+          </p>
+          <div class="hidden space-y-2" data-zakat-fields-target="section" data-show-when="camels sheep cows">
+            <%= asset_form.number_field :zakat_quantity,
+                label: t("zakat.animals_count_label"),
+                help_text: t("zakat.animals_count_hint"),
+                min: 0, step: 1 %>
+            <%= asset_form.select :zakat_grazing_status,
+                Zakat::GRAZING_STATUSES.map { |status| [ t("zakat.grazing_statuses.#{status}"), status ] },
+                { label: t("zakat.grazing_label"), include_blank: t("zakat.grazing_blank") } %>
+            <%= asset_form.date_field :zakat_held_since,
+                label: t("zakat.held_since_label"),
+                help_text: t("zakat.held_since_hint"),
+                max: Date.current %>
+          </div>
+          <div class="hidden space-y-2" data-zakat-fields-target="section" data-show-when="gold silver">
+            <%= asset_form.number_field :zakat_quantity,
+                label: t("zakat.metal_weight_label"),
+                hint: t("zakat.metal_weight_hint"),
+                min: 0, step: "any" %>
+            <%= asset_form.select :zakat_metal_use,
+                Zakat::METAL_USES.map { |use| [ t("zakat.metal_uses.#{use}"), use ] },
+                { label: t("zakat.metal_use_label"), include_blank: false } %>
+          </div>
+          <div class="hidden" data-zakat-fields-target="section" data-show-when="gold">
+            <%= asset_form.select :zakat_karat,
+                Zakat::KARATS.map { |karat| [ "#{karat}k", karat ] },
+                { label: t("zakat.karat_label"), include_blank: false } %>
+          </div>
+          <div class="hidden space-y-2" data-zakat-fields-target="section" data-show-when="money_owed">
+            <%= asset_form.select :zakat_debtor_status,
+                Zakat::DEBTOR_STATUSES.map { |status| [ t("zakat.debtor_statuses.#{status}"), status ] },
+                { label: t("zakat.debtor_status_label"), include_blank: false } %>
+            <%= asset_form.select :zakat_debt_origin,
+                Zakat::DEBT_ORIGINS.map { |origin| [ t("zakat.debt_origins.#{origin}"), origin ] },
+                { label: t("zakat.debt_origin_label"), include_blank: false } %>
+            <%= asset_form.select :zakat_debt_deferred,
+                [ [ t("zakat.no_option"), false ], [ t("zakat.yes_option"), true ] ],
+                { label: t("zakat.debt_deferred_label"), include_blank: false } %>
+            <%= asset_form.date_field :zakat_debt_since, label: t("zakat.debt_since_label") %>
+          </div>
+          <div class="hidden space-y-2" data-zakat-fields-target="section" data-show-when="crops">
+            <%= asset_form.number_field :zakat_quantity,
+                label: t("zakat.crop_kg_label"),
+                hint: t("zakat.crop_kg_hint"),
+                min: 0, step: "any" %>
+            <%= asset_form.select :zakat_irrigation,
+                Zakat::IRRIGATIONS.map { |irrigation| [ t("zakat.irrigation_options.#{irrigation}"), irrigation ] },
+                { label: t("zakat.irrigation_label"), include_blank: false } %>
+            <%= asset_form.date_field :zakat_harvested_on,
+                label: t("zakat.harvested_on_label"),
+                help_text: t("zakat.harvested_on_hint"),
+                max: Date.current %>
+          </div>
         </div>
-        <div class="hidden space-y-2" data-zakat-fields-target="section" data-show-when="gold silver">
-          <%= asset_form.number_field :zakat_quantity,
-              label: t("zakat.metal_weight_label"),
-              hint: t("zakat.metal_weight_hint"),
-              min: 0, step: "any" %>
-          <%= asset_form.select :zakat_metal_use,
-              Zakat::METAL_USES.map { |use| [ t("zakat.metal_uses.#{use}"), use ] },
-              { label: t("zakat.metal_use_label"), include_blank: false } %>
-        </div>
-        <div class="hidden" data-zakat-fields-target="section" data-show-when="gold">
-          <%= asset_form.select :zakat_karat,
-              Zakat::KARATS.map { |karat| [ "#{karat}k", karat ] },
-              { label: t("zakat.karat_label"), include_blank: false } %>
-        </div>
-        <div class="hidden space-y-2" data-zakat-fields-target="section" data-show-when="money_owed">
-          <%= asset_form.select :zakat_debtor_status,
-              Zakat::DEBTOR_STATUSES.map { |status| [ t("zakat.debtor_statuses.#{status}"), status ] },
-              { label: t("zakat.debtor_status_label"), include_blank: false } %>
-          <%= asset_form.select :zakat_debt_origin,
-              Zakat::DEBT_ORIGINS.map { |origin| [ t("zakat.debt_origins.#{origin}"), origin ] },
-              { label: t("zakat.debt_origin_label"), include_blank: false } %>
-          <%= asset_form.select :zakat_debt_deferred,
-              [ [ t("zakat.no_option"), false ], [ t("zakat.yes_option"), true ] ],
-              { label: t("zakat.debt_deferred_label"), include_blank: false } %>
-          <%= asset_form.date_field :zakat_debt_since, label: t("zakat.debt_since_label") %>
-        </div>
-        <div class="hidden space-y-2" data-zakat-fields-target="section" data-show-when="crops">
-          <%= asset_form.number_field :zakat_quantity,
-              label: t("zakat.crop_kg_label"),
-              hint: t("zakat.crop_kg_hint"),
-              min: 0, step: "any" %>
-          <%= asset_form.select :zakat_irrigation,
-              Zakat::IRRIGATIONS.map { |irrigation| [ t("zakat.irrigation_options.#{irrigation}"), irrigation ] },
-              { label: t("zakat.irrigation_label"), include_blank: false } %>
-          <%= asset_form.date_field :zakat_harvested_on,
-              label: t("zakat.harvested_on_label"),
-              help_text: t("zakat.harvested_on_hint"),
-              max: Date.current %>
-        </div>
-      </div>
+      <% end %>
     <% end %>
   <% end %>
 <% end %>

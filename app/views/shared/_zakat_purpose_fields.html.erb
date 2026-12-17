@@ -1,14 +1,16 @@
 <%# locals: (form:) %>
 <%# Zakat purpose of a vehicle or property; `form` is the accountable's form builder. %>
-<div class="space-y-2" data-controller="zakat-fields">
-  <%= form.select :zakat_purpose,
-      Zakat::PURPOSES.map { |purpose| [ t("zakat.purposes.#{purpose}"), purpose ] },
-      { label: t("zakat.purpose_label"), include_blank: false },
-      { data: { zakat_fields_target: "select", action: "zakat-fields#update" } } %>
-  <div class="hidden" data-zakat-fields-target="section" data-show-when="rental">
-    <%= form.number_field :zakat_rental_income,
-        label: t("zakat.rental_income_label"),
-        hint: t("zakat.rental_income_hint"),
-        min: 0, step: "any" %>
+<%= render "shared/zakat_fieldset" do %>
+  <div class="space-y-2" data-controller="zakat-fields">
+    <%= form.select :zakat_purpose,
+        Zakat::PURPOSES.map { |purpose| [ t("zakat.purposes.#{purpose}"), purpose ] },
+        { label: t("zakat.purpose_label"), include_blank: false },
+        { data: { zakat_fields_target: "select", action: "zakat-fields#update" } } %>
+    <div class="hidden" data-zakat-fields-target="section" data-show-when="rental">
+      <%= form.number_field :zakat_rental_income,
+          label: t("zakat.rental_income_label"),
+          hint: t("zakat.rental_income_hint"),
+          min: 0, step: "any" %>
+    </div>
   </div>
-</div>
+<% end %>

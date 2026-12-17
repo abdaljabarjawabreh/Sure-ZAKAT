@@ -40,9 +40,12 @@ en:
             hint: An email 30 and 7 days before a Zakat date. Needs a mail server.
   trades:
     form:
-      zakat_purpose: Stock purpose - Zakat
-      zakat_purpose_hint: Short-term stocks count their full value, 2.5% of it. For long-term stocks you are asked whether the company pays Zakat and, if not, about the dividends you received.
+      zakat_purpose: Why are you buying this stock?
+      zakat_purpose_hint: "Trading: Zakat on its full value. Long-term: Zakat on the dividends, unless the company pays it."
   zakat:
+    fields:
+      title: Zakat
+      intro: Only used to work out your Zakat. Leave it as it is if it does not apply to you.
     summary:
       include_early: "Record %{total} including %{early} early"
       paused: Zakat calculation paused
@@ -251,16 +254,16 @@ en:
       silver: silver
     stock_purposes:
       long_term: Long-term investment
-      trading: Short term, quick buy and sell
+      trading: Trading (short term)
     purposes:
-      personal: Personal use
-      rental: Rented out
-      for_sale: For sale
-    purpose_label: Purpose - Zakat
-    investment_purpose_label: Stock purpose - Zakat
-    investment_purpose_hint: Applies to the balance you enter and to any holding without its own purpose. Short-term counts the full value; long-term counts the dividends you enter.
-    dividends_outside_label: These dividends are not held in any account in Sure
-    dividends_outside_hint: Tick only then. Dividends already in a cash balance are counted there.
+      personal: Personal use (no Zakat)
+      rental: Rented out (Zakat on the rent you have kept)
+      for_sale: For sale (Zakat on its value)
+    purpose_label: What is it used for?
+    investment_purpose_label: Why do you hold these stocks?
+    investment_purpose_hint: "Trading: Zakat on the full value. Long-term: Zakat on the dividends, unless the company pays it. You can change this for each stock later."
+    dividends_outside_label: These dividends are not in any account in Sure
+    dividends_outside_hint: Tick this only if so. Dividends already in an account are counted there.
     dividends_in_cash: "%{name}: %{amount} already in your cash balance"
     company_pays_label: Does the company pay Zakat for you?
     company_pays_hint: If it does, this stock is left out of your Zakat.
@@ -273,10 +276,10 @@ en:
     holding_zakat_save: Save
     holding_zakat_saved: Zakat details saved.
     rental_income_label: Rental income
-    rental_income_hint: Rent you have received and hold outside the accounts listed here. Rent already paid into an account is counted there, so do not enter it again. Only this income counts, not the value.
-    category_label: Zakat type
-    category_none: Not a Zakat asset
-    metal_value_hint: With a weight, gold and silver are priced at today's metal price. With no weight, the balance is taken as the market value. Worn jewellery is always counted at its balance.
+    rental_income_hint: Only rent you have kept outside Sure, such as cash. Rent paid into an account is already counted there. The property's own value is not counted.
+    category_label: What kind of asset is it?
+    category_none: None of these (no Zakat)
+    metal_value_hint: Enter the weight to use today's gold or silver price, or leave it empty to use the balance above. Worn jewellery always uses the balance.
     categories:
       camels: Camels
       sheep: Sheep and goats
@@ -289,20 +292,20 @@ en:
     metal_weight_label: Weight (grams)
     metal_weight_hint: The weight of the item, not of the pure metal.
     karat_label: Karat
-    metal_use_label: How it is used
+    metal_use_label: How do you use it?
     metal_uses:
       savings: Savings (bars, coins)
-      worn_jewelry: Jewelry worn
+      worn_jewelry: Worn as jewellery
       trade: Held for trade
       rented: Rented out
-    debtor_status_label: The debtor
+    debtor_status_label: Can they pay you back?
     debtor_statuses:
       solvent_acknowledged: Able to pay and admits the debt
       insolvent_acknowledged: Admits the debt but cannot pay
       delaying: Able to pay but delaying
       denied_with_proof: Denies the debt, and you can prove it
       denied_no_proof: Denies the debt, and you cannot prove it
-    debt_origin_label: How the debt arose
+    debt_origin_label: What is the money owed for?
     debt_origins:
       loan: A loan
       trade_sale: Price of goods sold in trade
@@ -311,14 +314,14 @@ en:
       gift_or_inheritance: A gift or inheritance not yet received
     yes_option: "Yes"
     no_option: "No"
-    debt_deferred_label: Not due yet
+    debt_deferred_label: Is it due at a later date?
     debt_since_label: Owed since
     animals_count_label: Number of animals
     animals_count_hint: Zakat applies from 5 camels, 30 cows or 40 sheep and goats.
     held_since_label: Held since
-    held_since_hint: When you first had these animals. Their year is counted from this date; leave empty to count from the day they were added here.
+    held_since_hint: When you first had them. Their Zakat year starts on this date. Leave it empty to use the day you added them.
     crop_kg_label: Harvest (kg)
-    crop_kg_hint: Zakat applies from 612 kg (Hanafi - on any amount). Up to 744 kg, scholars differ on whether it is reached.
+    crop_kg_hint: Zakat starts at 612 kg, or any amount for Hanafi. Scholars differ on harvests between 612 and 744 kg.
     grazing_label: How the animals are fed
     grazing_blank: Choose one
     grazing_statuses:
@@ -326,7 +329,7 @@ en:
       fed: Fed by me most of the year
       working: Used for work (ploughing, carrying)
     harvested_on_label: Harvest date
-    harvested_on_hint: Each harvest has its own date. A payment covers the harvest of that date only.
+    harvested_on_hint: Each harvest is paid on its own, by its date.
     irrigation_label: How the crop was watered
     irrigations:
       rain: Rain water only (10%)

@@ -40,6 +40,28 @@ A useful test case was a person who owed $250, had already paid $100 and could p
 | How recent are these figures? | The page shows when the calculation ran or tells the user a refresh is underway. |
 | Can I check the amount quickly on my phone? | The tour opens on request so it no longer covers the amount on first visit. |
 
+
+### Clear Zakat fields on asset forms
+
+When you add gold, animals, crops, money owed to you, a property, a vehicle or stocks, Sure asks a
+few extra questions for Zakat. These were hard to spot and hard to read. On a property, the Zakat
+question sat among the normal fields as "Purpose - Zakat", and "Rental income" looked like an
+ordinary property field, so someone could enter their yearly rent there and count it twice.
+
+Now every one of these forms has one group headed **Zakat**, with one line explaining it: "Only
+used to work out your Zakat. Leave it as it is if it does not apply to you." It is one shared
+partial, so the forms all look the same. I also rewrote the labels and hints as plain questions:
+
+- "Purpose - Zakat" is now **What is it used for?**, and each choice says what it means:
+  *Personal use (no Zakat)*, *Rented out (Zakat on the rent you have kept)*,
+  *For sale (Zakat on its value)*.
+- "The debtor" is now **Can they pay you back?**, and "Zakat type" is now
+  **What kind of asset is it?**
+- Long hints, such as three sentences on gold prices, are now one or two short ones.
+
+A new test opens each form and checks the Zakat group and its heading, and that it is hidden
+while Zakat is off.
+
 ---
 
 ## 1. Paying Zakat
