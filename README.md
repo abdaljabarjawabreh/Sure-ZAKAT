@@ -1,20 +1,3 @@
-# Zakat in Sure
-
-## What changed after the hackathon
-
-The overview now answers **“What do I owe today?”** before showing future estimates.
-
-- **Make early payment optional.** If $150 is due and another $50 is eligible early, the default expense is $150. Recording the full $200 takes a separate choice. Sure transfers no money.
-- **Make the amount easy to check.** The breakdown starts with completed years and credit applied. The dashboard and overview share one forecast. Missing exchange rates pause the calculation.
-- **Protect the reviewed amount.** Sure rechecks the signed review before saving the payment and expense together. If the figures change, the user reviews them again.
-- **Keep the page responsive.** Background jobs update the Zakat years. Returning only the requested section reduced the HTML sent each minute by 87% in a [local comparison](README-UPDATE.md#27-refresh-only-the-section-that-changed).
-
-Enable **Zakat** in **Settings → Preferences**, choose a school, then open **Zakat → Overview**. The rules have not been reviewed by a scholar.
-
-[Desktop preview](docs/screenshots/zakat-overview.png) · [Mobile preview](docs/screenshots/zakat-mobile.png) · [Architecture and tests](docs/zakat.md#how-the-code-is-organised) · [Change log](README-UPDATE.md)
-
----
-
 [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/we-promise/sure)
 [![View performance data on Skylight](https://badges.skylight.io/typical/s6PEZSKwcklL.svg)](https://oss.skylight.io/app/applications/s6PEZSKwcklL)
 [![Dosu](https://raw.githubusercontent.com/dosu-ai/assets/main/dosu-badge.svg)](https://app.dosu.dev/a72bdcfd-15f5-4edc-bd85-ea0daa6c3adc/ask)
