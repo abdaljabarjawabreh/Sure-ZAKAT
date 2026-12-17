@@ -58,6 +58,22 @@ class ReleaseWorkflowTest < ActiveSupport::TestCase
     assert_equal "${{ needs.prepare.outputs.stable != 'true' }}", release.fetch("with").fetch("prerelease")
   end
 
+  test "Docker image and cache paths use a lowercase repository name" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "output")
+      success, error = run_step(dir, "prepare", "image", { "GITHUB_REPOSITORY" => "Owner/Sure-ZAKAT", "GITHUB_OUTPUT" => path })
+      assert success, error
+      assert_equal "name=owner/sure-zakat", File.read(path).strip
+    end
+
+    jobs = workflow.fetch("jobs")
+    assert_equal "${{ steps.image.outputs.name }}", jobs.dig("prepare", "outputs", "image_name")
+    build = jobs.fetch("build").fetch("steps").find { |step| step.dig("with", "cache-to") }.fetch("with")
+    %w[cache-from cache-to outputs].each do |key|
+      assert_includes build.fetch(key), "${{ needs.prepare.outputs.image_name }}"
+    end
+  end
+
   test "Docker metadata disables automatic latest tagging" do
     metadata = workflow.fetch("jobs").fetch("build").fetch("steps").find { |step| step["id"] == "meta" }.fetch("with")
     assert_equal "latest=false", metadata.fetch("flavor")

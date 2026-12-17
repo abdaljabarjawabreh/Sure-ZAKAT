@@ -37,7 +37,6 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
   # Select the release channel and legacy alias through December; no date pin.
   COMPATIBILITY_CHANNEL: 'alpha'
   COMPATIBILITY_VERSION: '0.7.8-alpha.3'
@@ -63,6 +62,7 @@ jobs:
       compatibility_version: ${{ steps.release.outputs.compatibility_version }}
       release_name: ${{ steps.release.outputs.release_name }}
       alias_note: ${{ steps.release.outputs.alias_note }}
+      image_name: ${{ steps.image.outputs.name }}
       image_tags: ${{ steps.release.outputs.image_tags }}
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
@@ -76,6 +76,11 @@ jobs:
         run: |
           created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
           echo "BUILD_DATE=$(date -u -d "$created" +%Y.%-m.%-d)" >> "$GITHUB_ENV"
+
+      - name: Normalize Docker image name
+        id: image
+        shell: bash
+        run: echo "name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
       - name: Resolve release tags
         id: release
@@ -208,7 +213,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@030e881283bb7a6894de51c315a6bfe6a94e05cf # v6.0.0
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          images: ${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_name }}
           flavor: latest=false
           tags: ${{ needs.prepare.outputs.image_tags }}
           labels: |
@@ -226,14 +231,14 @@ jobs:
           context: .
           build-args: BUILD_COMMIT_SHA=${{ needs.prepare.outputs.commit }}
           platforms: 'linux/${{ matrix.platform }}'
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:cache-${{ matrix.platform }}
-          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:cache-${{ matrix.platform }},mode=max
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_name }}:cache-${{ matrix.platform }}
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_name }}:cache-${{ matrix.platform }},mode=max
           labels: ${{ steps.meta.outputs.labels }}
           provenance: false
           push: true
           # DO NOT REMOVE `oci-mediatypes=true`, fixes annotation not showing up on job.merge.steps[-1]
           # ref: https://github.com/docker/build-push-action/discussions/1022
-          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},name-canonical=true,push-by-digest=true,oci-mediatypes=true
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_name }},name-canonical=true,push-by-digest=true,oci-mediatypes=true
 
       - name: Export the Docker image digest
         if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'schedule' || github.event.inputs.push }}
@@ -320,7 +325,7 @@ jobs:
 
           image_args=()
           for PLATFORM in amd64 arm64; do
-            image_args+=("${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@sha256:$(<"${DIGESTS_DIR}/digest-${PLATFORM}")")
+            image_args+=("${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_name }}@sha256:$(<"${DIGESTS_DIR}/digest-${PLATFORM}")")
           done
 
           annotations=(
@@ -404,7 +409,7 @@ jobs:
           WEB_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEMO_WEB_DEPLOY_HOOK_URL }}
         shell: bash
         run: |
-          image="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${GITHUB_REF_NAME#v}"
+          image="${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_name }}:${GITHUB_REF_NAME#v}"
           curl --fail-with-body --silent --show-error \
             --get \
             --data-urlencode "imgURL=${image}" \
@@ -450,7 +455,7 @@ jobs:
           WORKER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEMO_WORKER_DEPLOY_HOOK_URL }}
         shell: bash
         run: |
-          image="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${GITHUB_REF_NAME#v}"
+          image="${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_name }}:${GITHUB_REF_NAME#v}"
           curl --fail-with-body --silent --show-error \
             --get \
             --data-urlencode "imgURL=${image}" \
@@ -509,7 +514,7 @@ jobs:
           WEB_DEPLOY_HOOK_URL: ${{ secrets.RENDER_APP_WEB_DEPLOY_HOOK_URL }}
         shell: bash
         run: |
-          image="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${GITHUB_REF_NAME#v}"
+          image="${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_name }}:${GITHUB_REF_NAME#v}"
           curl --fail-with-body --silent --show-error \
             --get \
             --data-urlencode "imgURL=${image}" \
@@ -555,7 +560,7 @@ jobs:
           WORKER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_APP_WORKER_DEPLOY_HOOK_URL }}
         shell: bash
         run: |
-          image="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${GITHUB_REF_NAME#v}"
+          image="${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_name }}:${GITHUB_REF_NAME#v}"
           curl --fail-with-body --silent --show-error \
             --get \
             --data-urlencode "imgURL=${image}" \

@@ -43,6 +43,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 33 | The dashboard shows the year end again | The forecast says when the first running year ends |
 | 34 | Sections 23–33 written like the rest | Each now has the problem, what I did, the tests and why |
 | 35 | Pause incomplete family totals | A missing rate hides the affected amounts and payment actions while other people remain available |
+| 36 | Use lowercase Docker image names | Docker can build from a fork with capital letters in its name |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -900,6 +901,20 @@ The affected row now explains the pause, and an alert replaces the family totals
 ### Tests
 
 A two-person regression test checks that both payment choices disappear only for the affected person and that the totals and payment action return when the rate becomes available.
+
+## 36. Use lowercase Docker image names
+
+### The problem
+
+Both Docker builds stopped before compiling the app because the registry rejected the capital letters in Sure-ZAKAT's cache path.
+
+### What changed and why
+
+The workflow converts the owner and repository name to lowercase once. The build, cache, manifest and deployment steps all use that same image name. The GitHub repository name and release tags stay unchanged.
+
+### Tests
+
+A workflow test runs the actual Bash step with a mixed-case owner and repository, then checks that both cache paths and the published image use its output.
 
 ## Before running this version
 
