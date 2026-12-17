@@ -149,6 +149,7 @@ en:
       expected_title: Expected Zakat
       due_now: Due now
       forecast_hint: All running years, after credit
+      forecast_on: "All running years, after credit · first ends %{date}"
     pay:
       nothing_due: There is no Zakat to pay yet.
     donation:

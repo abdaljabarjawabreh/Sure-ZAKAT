@@ -75,6 +75,8 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     @user.zakat_payments.create!(status: "paid", paid_on: Date.current, amount: 100, currency: @family.currency)
     get root_path
     assert_select "[data-testid=dashboard-zakat]", /\$200\.00/
+    first_end = ApplicationController.helpers.format_date(Date.current + 353, :default, format_code: @family.date_format)
+    assert_select "[data-testid=dashboard-zakat]", /first ends #{Regexp.escape(first_end)}/
     get zakat_path
     assert_select "[data-testid=zakat-status]", text: "Nothing due today"
     assert_select "#zakat_summary dd", text: "$200.00"

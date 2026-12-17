@@ -40,6 +40,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 30 | Fix the instalment display check | The release check rejected how the decimal point was added to an instalment |
 | 31 | Family payments pause too | A missing exchange rate now also pauses a family member's payment |
 | 32 | One review for every payment | Own and family payments share one review: what is due by default, the early part only when chosen |
+| 33 | The dashboard shows the year end again | The forecast says when the first running year ends |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -743,3 +744,19 @@ from section 31. The family tab offers the same "Record $X including $Y early" l
 
 When two flows decide the same thing in two places, they drift apart, as they had here. One
 constructor keeps the rules in one place.
+
+## 33. The dashboard shows the year end again
+
+### The problem
+
+Section 25 replaced the dashboard's "due on" date with a general hint, so it no longer said when
+Zakat would next fall due.
+
+### What I did
+
+For a running year, the dashboard says "All running years, after credit · first ends" with the
+date the first running year ends.
+
+### Tests
+
+- The dashboard forecast test also checks the first year's end date.

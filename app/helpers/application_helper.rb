@@ -204,6 +204,8 @@ module ApplicationHelper
     }
   end
 
+  # [Money, status, the first running year's end] for the dashboard, :held while an exchange rate
+  # is missing, or nil when Zakat is off or there is no amount to show.
   def zakat_due_summary
     return unless Current.user&.zakat_settings&.enabled?
 
@@ -211,7 +213,7 @@ module ApplicationHelper
     return :held if overview.tracker.held?
 
     amount = overview.dashboard_amount
-    [ amount, overview.money_status ] if amount
+    [ amount, overview.money_status, overview.next_year_end ] if amount
   end
 
   # Wrapper around I18n.l to support custom date formats

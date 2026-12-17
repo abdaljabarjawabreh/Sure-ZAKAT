@@ -41,6 +41,9 @@ class Zakat::Overview
     :waiting
   end
 
+  # When the first running year ends, shown beside the forecast on the dashboard.
+  def next_year_end = cycles.reject(&:due?).map(&:ends_on).min
+
   def dashboard_amount
     return unless cycle && %i[due running].include?(money_status)
 
