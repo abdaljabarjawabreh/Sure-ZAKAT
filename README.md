@@ -1,3 +1,120 @@
+# Zakat in Sure
+
+At the hackathon, my team added **Zakat** to Sure: it works out how much Zakat you owe from your real accounts, tracks each Zakat year (the *hawl*), and records what you paid.
+
+After the hackathon, I took a deep look at the structure of the program and its logic, and found a lot of problems with the code structure and the integrity of payments. So I started by fixing those, to make sure the application is reliable and trustworthy before anything else. I didn't add new features. I focused on three things:
+
+1. **The amount is right**, and the same on every screen.
+2. **Paying is safe:** what you confirm is exactly what gets recorded, once.
+3. **The code is easy to work on:** small classes, clear rules, and tests that prove the money adds up.
+
+For more details, check [README-UPDATE.md](README-UPDATE.md).
+
+## At a glance
+
+| Area | Before | Now |
+|---|---|---|
+| Paying | Two buttons: one didn't record the expense, the other could add it twice | One **Record payment** button that saves the payment and its expense together |
+| Paying early | Added silently to a normal payment | Only when you choose it |
+| The amount | The dashboard, the Zakat page and the payment could disagree | One calculation, used everywhere |
+| Missing exchange rate | Counted as zero | Calculation paused, with a clear message |
+| Opening the page | Recalculated and saved every time | Only reads; a background job does the work |
+| Code | Calculator 791 lines, tracker 513 lines | Calculator 218, tracker 328, split into small classes |
+| Tests | Example tests | Example tests plus invariant tests: rules the money must always follow |
+
+## Paying Zakat
+
+**One button, recorded once.** There used to be two buttons: *Mark as paid* never recorded the expense, and *Pay Zakat* did, but a bank import could later add it a second time. Now one **Record payment** button saves the Zakat payment and its expense together, from a bank account or cash. When the bank import arrives, Sure links it to your entry, but only with real evidence (same day, or "Zakat" or the recipient in the description), so a $100 grocery is never mistaken for a $100 Zakat payment.
+
+**What you confirm is what gets recorded.** The payment window could show $250. If you recorded a $100 instalment in another tab and then confirmed the first window, Sure quietly recorded $150, an amount you never saw. Now the window carries a signed token of exactly what you reviewed. On confirm, Sure recalculates under a database lock and compares. If anything changed, nothing is saved and you see the new figures. The amount never comes from the browser, and a double click records only once.
+
+Also:
+
+- **Paying early is a choice:** with $150 due, *Record payment* records $150, and paying $50 early is a separate link.
+- **Early payments follow the rules file:** in Hanafi the year stays open and later money joins it; in the other schools each amount keeps its own year.
+- **Undo corrects the expense too**, for instalments and Fitr payments.
+
+## The right amount, everywhere
+
+**One number on every screen.** With $250 owed and $100 already paid, the dashboard said $250 while the Zakat page said $150. Now the dashboard, the Zakat page, the payment window and the "what if" tool all use one calculation, so they can't disagree.
+
+**Real money errors I found and fixed:**
+
+- **Calendar rate:** after switching from the Hijri to the Gregorian calendar, someone with $10,000 saw $257.70 expected but $250.00 to pay. Each year now keeps the rate of the calendar it started on, and every screen uses it.
+- **A missing exchange rate counted as zero:** a €50,000 account with no rate could make it look as if you were below the nisab. Now Sure shows "Zakat calculation paused", names the currency, and hides the amount and payment button until the rate arrives.
+- **Old balances used today's exchange rate:** each past day now uses that day's rate.
+- **Edits to past balances could go unnoticed:** Sure compared totals, so +$100, −$200, +$100 looked like no change. It now compares a fingerprint of every balance, in order.
+
+**Every figure is explained.** "How was this calculated?" shows the completed years, the credit used on them and what's due, so every line can be checked with a calculator.
+
+## Speed and background work
+
+**Opening the page never changes anything.** Opening the Zakat page used to recalculate all your Zakat years and save them, and because the page reloads every minute, it wrote to the database every minute while it was open. Now a background job, `Zakat::RefreshJob`, does the work:
+
+- after any of your accounts syncs,
+- after you change a Zakat setting,
+- once a day, so a year that ends overnight shows as due in the morning.
+
+The page and payment windows only read, and the page says when the figures were last worked out ("Worked out 5 minutes ago"). Recording a payment still recalculates under a lock, so the money is always checked.
+
+**One job per family.** The daily job used to go through every user in one long loop: slower with every user, and a crash halfway meant starting over. Now it starts one job per family, and each runs and retries on its own.
+
+**Smaller refreshes.** The once-a-minute refresh rebuilt the whole page and threw most of it away. Now it rebuilds only the part that changed, about 87% less HTML per refresh in a local test. The page template went from 335 lines to about 60.
+
+## Privacy and "No AI"
+
+Two Zakat features ignored the user's **No AI** choice: web search still sent questions to Google, and rulebook search could send them to an AI model. Both now follow Sure's AI setting. With AI off, nothing leaves Sure.
+
+## Cleaner code
+
+**Small classes, one job each.** `Zakat::Calculator` was 791 lines and did everything: prices, currencies, every kind of wealth, debts, crops, even saving payments. `Zakat::Tracker` was 513 lines. I split them into four folders, and kept the calculator (now 218 lines) and the tracker (now 328) as the entry points, so nothing that used them had to change:
+
+- `valuation/`: what each kind of wealth is worth (cash, investments, gold and silver, debts, livestock, crops)
+- `assessment/`: adds it up and sets the nisab
+- `hawl/`: keeps the Zakat years
+- `payments/`: records and undoes payments
+
+**Patterns where they solve a real problem:**
+
+- **Strategy:** Hanafi keeps one year for all your wealth; the other schools keep a year for each amount received. The tracker asks the strategy instead of checking the school everywhere.
+- **State machine:** a Zakat year moves only through `mature!`, `break!`, `lapse!` and `settle!`, so a paid year can never be changed by mistake.
+- **Dependency injection:** the calculator takes today's date, prices and exchange rates as inputs, so any day or price can be reproduced in a test.
+
+**Settings in their own table.** Zakat settings moved out of a JSON field on `User` into a `zakat_profiles` table, with a proper column, type and default for each one.
+
+## Tests
+
+Every fix has a test, and most of them fail on the old code and pass with the fix.
+
+I also added **invariant tests**: rules the money must always follow, checked across all four schools, both calendars and 400 days of history. For example:
+
+- you can never use more credit than you paid,
+- a paid year never changes,
+- every screen gives the same amount,
+- refreshing twice changes nothing,
+- one person's money never affects another family member's Zakat.
+
+To prove they work, I put the calendar bug back on purpose. The test caught it ($257.70 against $250).
+
+The Zakat tests, RuboCop, ERB lint and Brakeman run on GitHub for every push.
+
+## What I'd still improve
+
+- **A table linking each payment to the years it paid**, so you can see exactly which payment settled which year. It changes how payments are stored, so I left it for later.
+- **Web search uses its own Google key** instead of the AI provider the admin chose.
+- **A scholar should review the rules.**
+
+## Read more
+
+- [Everything I changed, in detail](README-UPDATE.md)
+- [Why the code is built this way](docs/zakat/DECISIONS.md): nine decisions and their trade-offs
+- [How the feature works](docs/zakat.md) · [The rules it follows](docs/zakat/ZAKAT_INDIVIDUAL_RULES_EN_v5.md)
+- Screenshots: [desktop](docs/screenshots/zakat-overview.png) · [mobile](docs/screenshots/zakat-mobile.png)
+
+**To try it:** run `bin/rails db:migrate`, turn on **Zakat** in **Settings → Preferences**, choose a school, then open **Zakat**.
+
+---
+
 [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/we-promise/sure)
 [![View performance data on Skylight](https://badges.skylight.io/typical/s6PEZSKwcklL.svg)](https://oss.skylight.io/app/applications/s6PEZSKwcklL)
 [![Dosu](https://raw.githubusercontent.com/dosu-ai/assets/main/dosu-badge.svg)](https://app.dosu.dev/a72bdcfd-15f5-4edc-bd85-ea0daa6c3adc/ask)
