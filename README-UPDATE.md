@@ -41,6 +41,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 31 | Family payments pause too | A missing exchange rate now also pauses a family member's payment |
 | 32 | One review for every payment | Own and family payments share one review: what is due by default, the early part only when chosen |
 | 33 | The dashboard shows the year end again | The forecast says when the first running year ends |
+| 34 | Sections 23–33 written like the rest | Each now has the problem, what I did, the tests and why |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -653,50 +654,169 @@ for instalments, so the Hanafi case reuses that path instead of adding a new one
 
 ## 23. Pause unreliable totals
 
-A missing exchange rate now pauses the dashboard and personal payment summaries. Previously, a stored amount could lead someone through a form that the server would reject. The explanation and payment dialog now identify the missing currency before asking for payment details.
+### The problem
+
+When an account's currency had no exchange rate, the years were already held (section 19),
+but the overview and the dashboard still showed the last stored amount and a "Record payment"
+button. Following it led to a form the server then refused.
+
+### What I did
+
+While a rate is missing, the overview, the dashboard, the "Why" page and the payment dialog
+show "Zakat calculation paused" and name the missing currency. No amount and no payment button
+is shown, and an instalment cannot be recorded.
+
+### Tests
+
+- A year that was payable before the rate went missing: the overview, dashboard, "Why" page
+  and payment dialog all show the pause, and there is no payment form.
+
+### Why this way
+
+Showing a figure that the server will refuse is worse than showing none. The pause explains
+what is missing, so the user knows the fix (wait for the rate) instead of seeing a wrong total.
 
 ## 24. Make early payment a choice
 
-Record payment now defaults to the outstanding amount for completed years. When another year is eligible, a separate action shows both the combined total and the optional portion. The signed review determines which years are settled, so changing a form parameter cannot add an advance.
+### The problem
+
+"Record payment" recorded what was due and, silently, any amount that could also be paid early.
+Someone with $150 due could record $200 without choosing to pay $50 early.
+
+### What I did
+
+"Record payment" now records only what is due. When an early amount is also possible, a separate
+link says so: "Record $200.00 including $50.00 early". The signed review decides which years
+are paid, so adding `include_early` to the submitted form cannot add an early payment.
+
+### Tests
+
+- Recording settles only what is due, even if the submitted form asks for the early part.
+- Choosing the early part shows both amounts in the dialog and records the combined expense.
+
+### Why this way
+
+Paying early is a choice the user should make knowingly. Tying the choice to the signed review,
+not to a form field, keeps the amount recorded the same as the amount reviewed (section 7).
 
 ## 25. Give the dashboard and overview one forecast
 
-Both screens now show all running years after unused credit. Previously the dashboard could show only the first year. The overview distinguishes empty accounts, wealth below Nisab, running years, covered estimates and current dues. Optional advances have less visual weight, and dates and thresholds replace the two competing progress rings.
+### The problem
+
+The dashboard worked out its forecast from the first running year only, while the overview used
+all running years, so the two could show different amounts. The overview also showed a large
+$0.00 when nothing was due, which said little.
+
+### What I did
+
+- Both screens use one forecast: all running years, less credit not yet used.
+- The overview names its state: due, running, covered by credit, below the nisab, or no accounts.
+- Early payment is a quieter button when nothing is due, and the two progress rings became the
+  year's dates and a thin bar.
+
+### Tests
+
+- The dashboard and the overview show the same forecast for two running years after credit.
+- An empty account list explains how to start and offers no payment.
+
+### Why this way
+
+One figure computed in one place cannot drift between screens. Naming the state answers the
+question users have ("do I owe anything today?") before showing estimates.
 
 ## 26. Explain the remaining balance first
 
-The calculation now starts with completed years and the credit actually used. Subtracting all credit could make the arithmetic look wrong when part of it belonged to the future. The explanation shows unused credit separately, then the forecast and today’s accounts.
+### The problem
+
+"How was this calculated?" subtracted all credit from the completed years. When part of that
+credit was for a running year, the arithmetic on screen did not add up.
+
+### What I did
+
+The explanation starts with the completed years, subtracts only the credit used on them, and
+shows the amount due. Unused credit, the forecast and today's accounts follow separately.
+
+### Tests
+
+- With $300 of credit against $250 due, the explanation shows $250 applied and $50 unused.
+
+### Why this way
+
+Every line on that page should be checkable with a calculator. Splitting applied and unused
+credit makes the sums visible instead of asking the user to trust them.
 
 ## 27. Refresh only the section that changed
 
-Each automatic refresh now renders only the requested section. The page used to build every enabled tab twice a minute, even though the browser discarded most of the response. The full page and refresh requests now share the same templates, with settings kept outside the refreshed areas.
+### The problem
 
-With all optional tabs enabled and a mix of completed and running years, the two
-refresh responses together dropped from 161,236 to 20,556 bytes of uncompressed
-HTML in a local Rails integration test (about 87% less). The refresh interval
-is still one minute. The regression test checks that each response contains
-only its requested frame and skips unrelated tabs.
+The overview refreshes its figures every minute. Each refresh built the whole page, every
+enabled tab included, and the browser threw most of it away.
+
+### What I did
+
+A refresh now returns only the section it asked for. The full page and the refresh share the
+same templates, and `show.html.erb` was split from 335 lines into smaller partials. The settings
+forms stay outside the refreshed areas so typing is never replaced.
+
+### Tests
+
+- Each refresh returns only its section and never builds the what-if, family or payments tabs.
+
+With all tabs enabled, the two refresh responses fell from 161,236 to 20,556 bytes of
+uncompressed HTML in a local test, about 87% less.
+
+### Why this way
+
+Turbo already sends which frame it wants, so answering with that frame alone needs no new
+JavaScript and no second set of templates.
 
 ## 28. Let people start the tour when ready
 
-The tour now starts from a visible Show me around button. The previous prompt covered the amount on small screens and could switch a direct link back to Overview. Help actions sit below the summary. The panel fits narrow phones, supports Escape and returns focus when closed.
+### The problem
+
+The tour opened by itself on the first visit (section 3). On small screens its panel covered the
+amount, and it could switch a direct link to another tab back to the overview.
+
+### What I did
+
+The tour starts only from a visible "Show me around" button. Help sits below the summary, the
+panel fits narrow phones, Escape closes it and focus returns to the button.
+
+### Tests
+
+- The page offers the tour on demand and remembers when it was used.
+- Help below the summary follows both assistant switches.
+
+### Why this way
+
+New users still see the button straight away, but nothing hides the figures they came to read.
 
 ## 29. Make the review easy to follow
 
-The main README now explains the changes with a payment example. Desktop and mobile previews use test accounts. The technical guide links decisions to the research, implementation and regression tests.
+### What I did
 
-## Before running this version
+`README.md` now opens with a short section on what changed after the hackathon, with a payment
+example, a desktop and a mobile preview (test accounts only), and links to the architecture
+notes, the tests and this file.
 
-Run the new migrations once. They move your settings into the new table (section 10) and
-add the time the figures were last worked out (section 17):
+### Why this way
 
-```
-bin/rails db:migrate
-```
+The resubmission asked for a short README section explaining what changed and why. The details
+stay here so the main README stays short.
 
 ## 30. Fix the instalment display check
 
-The release check rejected how the decimal point was added to an instalment. The display now uses a template literal. The division and rounding rules are unchanged.
+### The problem
+
+Sure's JavaScript lint check failed on the instalment preview's formatting.
+
+### What I did
+
+The code was reformatted to Biome's style. The division and rounding are unchanged.
+
+### Tests
+
+- Sure's `lint_js` check passes.
 
 ## 31. Family payments pause too
 
@@ -718,7 +838,7 @@ dialog is refused with "Nothing was recorded".
 
 ### Why this way
 
-The check lives in the payment review, so a flow that builds one gets it rather than each
+The check lives in the shared review (section 32), so every payment flow gets it rather than each
 controller remembering to check.
 
 ## 32. One review for every payment
@@ -760,3 +880,17 @@ date the first running year ends.
 ### Tests
 
 - The dashboard forecast test also checks the first year's end date.
+
+## 34. Sections 23–33 written like the rest
+
+Sections 23–30 were one paragraph each. They now follow the same structure as sections 1–22:
+the problem, what I did, the tests and why, so each change can be checked against its tests.
+
+## Before running this version
+
+Run the new migrations once. They move your settings into the new table (section 10) and
+add the time the figures were last worked out (section 17):
+
+```
+bin/rails db:migrate
+```
