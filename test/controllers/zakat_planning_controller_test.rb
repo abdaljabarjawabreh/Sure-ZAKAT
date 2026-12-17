@@ -295,6 +295,32 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_empty person.zakat_cycles.paid
   end
 
+  test "missing rates hide family totals and only the affected person's payment actions until rates return" do
+    paused = family_member_with_due_and_running_years
+    ready = family_member_with_due_and_running_years(name: "Omar")
+    @family.accounts.create!(name: "Abroad", balance: 500, currency: "KWD", accountable: Depository.new,
+                             owner: @user, zakat_dependant: paused)
+
+    get zakat_path(tab: "family")
+    assert_select "[role=tabpanel][data-id=family]" do
+      assert_match "Family totals are incomplete", response.body
+      assert_select "p", text: "Family total due", count: 0
+      assert_select "p", text: "Year-end estimates", count: 0
+      assert_select "p", text: /Waiting for an exchange rate/, count: 1
+      assert_select "a[href=?]", edit_zakat_dependant_path(paused)
+      [ {}, { include_early: 1 } ].each do |option|
+        assert_select "a[href=?]", record_zakat_path(kind: "dependant", key: paused.id, **option), count: 0
+        assert_select "a[href=?]", record_zakat_path(kind: "dependant", key: ready.id, **option)
+      end
+    end
+
+    ExchangeRate.create!(from_currency: "KWD", to_currency: @family.currency, date: Date.current, rate: 3)
+    get zakat_path(tab: "family")
+    assert_select "p", text: "Family total due"
+    assert_select "a[href=?]", record_zakat_path(kind: "dependant", key: paused.id)
+    assert_no_match(/Family totals are incomplete/, response.body)
+  end
+
   test "a family member's payment covers what is due unless the early part is chosen" do
     person = family_member_with_due_and_running_years
     tracker = Zakat::Tracker.new(person)

@@ -8,14 +8,18 @@
     </div>
     <p class="text-sm text-secondary"><%= t(".hint") %></p>
 
-    <div class="grid grid-cols-1 @xs:grid-cols-2 gap-3">
-      <% { total_due: people.total_due, total_expected: people.total_expected }.each do |label, amount| %>
-        <div class="rounded-lg bg-container-inset p-4 space-y-1">
-          <p class="text-xs text-secondary"><%= t(".#{label}") %></p>
-          <p class="text-2xl font-semibold text-primary privacy-sensitive break-all tabular-nums"><%= money.(amount) %></p>
-        </div>
-      <% end %>
-    </div>
+    <% if people.incomplete? %>
+      <%= render DS::Alert.new(title: t(".incomplete"), message: t(".incomplete_hint"), variant: :warning) %>
+    <% else %>
+      <div class="grid grid-cols-1 @xs:grid-cols-2 gap-3">
+        <% { total_due: people.total_due, total_expected: people.total_expected }.each do |label, amount| %>
+          <div class="rounded-lg bg-container-inset p-4 space-y-1">
+            <p class="text-xs text-secondary"><%= t(".#{label}") %></p>
+            <p class="text-2xl font-semibold text-primary privacy-sensitive break-all tabular-nums"><%= money.(amount) %></p>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
 
     <div class="divide-y divide-subdued">
       <% people.list.each do |person| %>
@@ -28,7 +32,9 @@
                 <%= render DS::Pill.new(label: t("zakat.relations.#{person.relation}"), tone: :gray, marker: false) %>
               </div>
               <p class="text-xs text-secondary">
-                <% if person.exempt %>
+                <% if person.held %>
+                  <%= t(".waiting_for_rate") %>
+                <% elsif person.exempt %>
                   <%= render "zakat/why_link", item: "minor", text: t(".exempt") %>
                 <% else %>
                   <span class="privacy-sensitive"><%= t(".wealth", amount: money.(person.wealth)) %></span>
@@ -48,7 +54,9 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center justify-between @2xl:justify-end gap-2 pl-9 @2xl:pl-0">
-            <% unless person.exempt %>
+            <% if person.held %>
+              <%= render DS::Pill.new(label: t("zakat.summary.paused"), tone: :amber, marker: false) %>
+            <% elsif !person.exempt %>
               <div class="flex flex-wrap gap-x-2 @2xl:block @2xl:text-right tabular-nums">
                 <p class="text-sm text-secondary"><%= t(".due_now") %></p>
                 <p class="text-sm font-medium text-primary privacy-sensitive"><%= money.(person.due) %></p>

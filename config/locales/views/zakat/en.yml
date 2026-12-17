@@ -587,6 +587,9 @@ en:
       basis: "%{kg} kg per person · %{staple}"
       hint: Each person has a separate nisab and Zakat year. Only the amounts owed are added together.
       add: Add a person
+      incomplete: Family totals are incomplete
+      incomplete_hint: A missing exchange rate has paused at least one calculation. You can still review and record payments for anyone whose figures are available.
+      waiting_for_rate: Waiting for an exchange rate
       total_due: Family total due
       total_expected: Year-end estimates
       exempt: A child owes no Zakat on money in your school

@@ -42,6 +42,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 32 | One review for every payment | Own and family payments share one review: what is due by default, the early part only when chosen |
 | 33 | The dashboard shows the year end again | The forecast says when the first running year ends |
 | 34 | Sections 23–33 written like the rest | Each now has the problem, what I did, the tests and why |
+| 35 | Pause incomplete family totals | A missing rate hides the affected amounts and payment actions while other people remain available |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -885,6 +886,20 @@ date the first running year ends.
 
 Sections 23–30 were one paragraph each. They now follow the same structure as sections 1–22:
 the problem, what I did, the tests and why, so each change can be checked against its tests.
+
+## 35. Pause incomplete family totals
+
+### The problem
+
+The Family tab still showed a total and offered payment for someone whose calculation had paused. Opening the dialog was the first sign that the amount was unreliable.
+
+### What changed and why
+
+The affected row now explains the pause, and an alert replaces the family totals until the rate is available. Treating missing amounts as zero would understate the total. Other people can still record payments, and the warning keeps shared account details private.
+
+### Tests
+
+A two-person regression test checks that both payment choices disappear only for the affected person and that the totals and payment action return when the rate becomes available.
 
 ## Before running this version
 
