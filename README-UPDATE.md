@@ -12,7 +12,7 @@ three things:
 3. **The code should be easy to work on.** Smaller classes, clear rules, and tests that
    prove the money adds up.
 
-The main `README.md` is Sure's original. Everything I changed is in this file.
+`README.md` has a short summary at the top. This file has the details.
 
 | | |
 |---|---|
@@ -118,7 +118,7 @@ with cents, and when your first running year ends.
 ### One rate per year
 
 A Zakat year keeps the calendar it started on: 2.5% for a Hijri year, 2.577% for a
-Gregorian one. A reviewer found that after switching from Hijri to Gregorian, someone with
+Gregorian one. I found that after switching from Hijri to Gregorian, someone with
 $10,000 saw **$257.70** expected but **$250.00** to pay. The forecast, the payment, the
 "what if" tool and the assistant now all use the year's own rate, so they all say $250.
 
