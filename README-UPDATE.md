@@ -171,28 +171,35 @@ Family tab, only the affected person is paused, and other people can still pay.
 
 ## 3. Speed and background work
 
-### Reading the page without rewriting Zakat history
+### How Zakat stays current when nobody opens Sure
 
-Opening the Zakat page used to recalculate all your years and save them. The page also
-reloads itself every minute, so it was writing to the database every minute while it was
-open.
+A Zakat year can end while someone is away. Previously, opening the page rebuilt and saved
+the user's Zakat history, repeating that work every minute while the page stayed open.
+I moved that work into Sure's existing background processing system. Redis holds the queue,
+and Sidekiq workers run [Zakat::RefreshJob](app/jobs/zakat/refresh_job.rb) on the server.
+The user can close the browser and the workers can still update the stored figures.
 
-Now the work happens in a background job, `Zakat::RefreshJob`. It runs:
+- **Every day at 06:05 UTC**, [Sidekiq Cron](config/schedule.yml) schedules a refresh before
+  reminders run. The job queues one task per family with active users who have Zakat enabled.
+  Each task uses the family's time zone to check which years have become due.
+- **After an account sync**, [Sure's syncer](app/models/account/syncer.rb) queues a refresh
+  for that family so new balances can be reflected before the next daily run.
+- **When a user changes Zakat settings**, Sure [recalculates immediately](app/controllers/settings/preferences_controller.rb)
+  so the user can see the effect of the change.
 
-- after any of your accounts syncs,
-- after you change a Zakat setting,
-- once a day for everyone, so a year that ends overnight shows as due in the morning.
+### What happens if a refresh falls behind?
 
-The page and payment windows only read. If the figures are old, the page asks the job to
-run and says "Bringing the figures up to date…". Otherwise it says when they were worked
-out, for example "Worked out 5 minutes ago". Recording a payment still recalculates under a
-lock, so the money is always checked.
+Background work depends on Redis and the Sidekiq workers being available. If the last
+calculation predates today or has never run, opening the page [requests a refresh](app/models/zakat/refresh.rb)
+and shows “Bringing the figures up to date…”. Otherwise, the page shows when the figures
+were calculated. At payment confirmation, Sure recalculates under a database lock and
+checks the result against what the user reviewed.
 
 ### One job per family
 
-The daily job used to loop over every user in one go. It got slower with every user, and if
-it crashed halfway, it started again from the beginning. Now it starts one job per family,
-so each runs and retries on its own.
+The daily refresh used to process everyone in a single loop. Separate family jobs let
+workers process families independently. If one user's calculation fails, the job logs
+the error and continues with the other users.
 
 ### Smaller refreshes
 

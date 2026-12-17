@@ -28,7 +28,7 @@ I prioritized these problems based on their impact on users. I deliberately kept
 ## Three engineering decisions
 
 1. **Keep Zakat inside Sure.** I reused Sure's accounts, daily balances and transactions. A separate service would have needed to keep a second copy of that data in sync or request it for each calculation.
-2. **Move recalculation off the page.** A background job refreshes the figures after account syncs, settings changes and overnight. Since a job can lag behind, the page shows when the figures were calculated.
+2. **Keep Zakat current while users are away.** I used Sure's Redis-backed Sidekiq queue to refresh each family's figures after account syncs and [every day at 06:05 UTC](README-UPDATE.md#how-zakat-stays-current-when-nobody-opens-sure). A year can become due without anyone opening Sure. The page shows when the figures were calculated, and settings changes trigger an immediate recalculation.
 3. **Check what the user reviewed.** If a second tab records $100 while a $250 confirmation is open, the user hasn't approved $150. Sure compares the signed review with a fresh calculation under a database lock and asks for confirmation again.
 
 ## Desktop and mobile
