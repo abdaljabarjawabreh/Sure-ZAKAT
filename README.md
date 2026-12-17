@@ -1,14 +1,20 @@
 # Zakat in Sure
 
+During the hackathon, my team built a Zakat management experience inside Sure, allowing users to calculate their obligations from their existing financial accounts, track their Zakat years, and record payments.
+
+For the individual round, I started with one question:
+
+**If someone trusted this application with their real financial obligations, where could it let them down?**
+
+I found three areas that needed attention.
+
+- **Trust.** A user could see different amounts on different screens or accidentally record a payment they hadn't reviewed.
+- **Clarity.** Users needed to understand how much they owed, why they owed it, and when a calculation was incomplete.
+- **Architecture.** Financial calculations were tightly coupled to page requests, making them harder to maintain, test, and scale.
+
+I prioritized these problems based on their impact on users. I deliberately kept the existing feature scope and focused on making the experience more reliable, understandable, and consistent with Sure.
+
 For more details, check [README-UPDATE.md](README-UPDATE.md).
-
-At the hackathon, my team added **Zakat** to Sure: it works out how much Zakat you owe from your real accounts, tracks each Zakat year (the *hawl*), and records what you paid.
-
-After the hackathon, I took a deep look at the structure of the program and its logic, and found a lot of problems with the code structure and the integrity of payments. So I started by fixing those, to make sure the application is reliable and trustworthy before anything else. I didn't add new features. I focused on three things:
-
-1. **The amount is right**, and the same on every screen.
-2. **Paying is safe:** what you confirm is exactly what gets recorded, once.
-3. **The code is easy to work on:** small classes, clear rules, and tests that prove the money adds up.
 
 ## At a glance
 
