@@ -60,6 +60,10 @@
             <% if person.dependant %>
               <% if person.can_pay %>
                 <%= render DS::Link.new(text: t(person.due.zero? ? "zakat.show.donate_early" : "zakat.show.donate"), href: record_zakat_path(kind: "dependant", key: person.dependant.id), variant: :outline, size: :sm, frame: :modal) %>
+                <% if person.due.positive? && person.payable > person.due %>
+                  <%= render DS::Link.new(text: t("zakat.summary.include_early", total: money.(person.payable), early: money.(person.payable - person.due)),
+                                          href: record_zakat_path(kind: "dependant", key: person.dependant.id, include_early: 1), variant: :default, size: :sm, wrap: true, frame: :modal, class: "privacy-sensitive") %>
+                <% end %>
               <% end %>
               <%= render DS::Link.new(variant: "icon", class: "ml-auto @2xl:ml-0", size: "sm", icon: "pencil", href: edit_zakat_dependant_path(person.dependant), frame: :modal, aria_label: t(".edit", name: person.name), title: t(".edit", name: person.name)) %>
             <% end %>

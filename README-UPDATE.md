@@ -39,6 +39,7 @@ class has one job. Each section below explains the problem, what I did and why.
 | 29 | Make the review easy to follow | The main README now explains the changes with a payment example |
 | 30 | Fix the instalment display check | The release check rejected how the decimal point was added to an instalment |
 | 31 | Family payments pause too | A missing exchange rate now also pauses a family member's payment |
+| 32 | One review for every payment | Own and family payments share one review: what is due by default, the early part only when chosen |
 
 Before running this version, see [Before running this version](#before-running-this-version).
 
@@ -718,3 +719,27 @@ dialog is refused with "Nothing was recorded".
 
 The check lives in the payment review, so a flow that builds one gets it rather than each
 controller remembering to check.
+
+## 32. One review for every payment
+
+### The problem
+
+Section 24 made the early part a choice for the user's own Zakat only. A family member's
+"Record payment" still added the early part without asking, so the two flows behaved
+differently.
+
+### What I did
+
+`Zakat::Payments::Review.for_payment` now builds the review for the user's own payments and for
+family members' alike: what is due by default, the early part only when chosen, and the pause
+from section 31. The family tab offers the same "Record $X including $Y early" link.
+
+### Tests
+
+- A Shafi'i family member with a completed year and a new receipt: "Record payment" records only
+  what is due and leaves the new year open; choosing the early part records both.
+
+### Why this way
+
+When two flows decide the same thing in two places, they drift apart, as they had here. One
+constructor keeps the rules in one place.

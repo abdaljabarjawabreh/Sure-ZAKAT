@@ -135,7 +135,7 @@ class ZakatController < ApplicationController
         tracker = person && !person.archived? && !person.exempt? && Zakat::Tracker.new(person)
         return unless tracker
 
-        review = Zakat::Payments::Review.new(person, tracker)
+        review = Zakat::Payments::Review.for_payment(person, tracker, include_early: params[:include_early] == "1")
         @held_tracker = tracker if review.held?
         @review_token = review.token
         @family_review = review
@@ -182,7 +182,7 @@ class ZakatController < ApplicationController
       tracker = refresh ? Zakat::Refresh.call(Current.user) : Zakat::Tracker.new(Current.user)
       @tracker = tracker
       calculator = tracker.calculator
-      @review = Zakat::Payments::Review.personal(Current.user, tracker, include_early: include_early)
+      @review = Zakat::Payments::Review.for_payment(Current.user, tracker, include_early: include_early)
       @review_token = @review.token
       @missing_currencies = calculator.unconverted_currencies
       @payable = @review.remaining

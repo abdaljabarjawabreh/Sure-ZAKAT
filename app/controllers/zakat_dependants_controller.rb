@@ -42,8 +42,8 @@ class ZakatDependantsController < ApplicationController
       @dependant.with_lock do
         tracker = Zakat::Tracker.new(@dependant)
         tracker.refresh!
-        review = Zakat::Payments::Review.new(@dependant, tracker)
         reviewed = Zakat::Payments::Review.reviewed(params[:review_token], @dependant)
+        review = Zakat::Payments::Review.for_payment(@dependant, tracker, include_early: reviewed&.early&.positive?)
         return redirect_to zakat_path(tab: "family"), alert: t("zakat.donate.incomplete") if review.held?
         if @dependant.archived? || @dependant.exempt? || !review.payable? || !review.matches?(reviewed)
           raise Zakat::Payments::Review::Changed

@@ -32,10 +32,11 @@ class Zakat::Payments::Review
 
   def self.purpose(user) = "#{PURPOSE}/#{user.id}"
 
-  # Personal payments settle completed years first. When only an advance
-  # is possible, the overview already labels that action as early.
-  def self.personal(user, tracker, include_early: false)
-    new(user, tracker, due_only: !include_early && tracker.remaining_due.positive?)
+  # The review behind every "Record payment", for the user's own Zakat and for a family member's.
+  # It settles completed years only, unless the person chose to include the early part; when only
+  # early payment is possible, that is what it covers. Sharing it keeps both flows the same.
+  def self.for_payment(holder, tracker, include_early: false)
+    new(holder, tracker, due_only: !include_early && tracker.remaining_due.positive?)
   end
 
   def initialize(user, tracker, due_only: false)

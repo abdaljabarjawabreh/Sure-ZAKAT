@@ -295,6 +295,33 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_empty person.zakat_cycles.paid
   end
 
+  test "a family member's payment covers what is due unless the early part is chosen" do
+    person = family_member_with_due_and_running_years
+    tracker = Zakat::Tracker.new(person)
+    due, early = tracker.remaining_due, tracker.payable_remaining - tracker.remaining_due
+    assert due.positive? && early.positive?
+    money = ->(amount) { Money.new(amount, @family.currency).format }
+
+    get zakat_path(tab: "family")
+    assert_select "a[href=?]", record_zakat_path(kind: "dependant", key: person.id), text: "Record payment"
+    assert_select "a[href=?]", record_zakat_path(kind: "dependant", key: person.id, include_early: 1),
+                  text: "Record #{money.(due + early)} including #{money.(early)} early"
+
+    get record_zakat_path(kind: "dependant", key: person.id)
+    assert_difference "@cash.entries.count", 1 do
+      post pay_zakat_dependant_path(person), params: { recipient: "Charity", account_id: @cash.id, review_token: token }
+    end
+    assert_equal due, @cash.entries.order(:created_at).last.amount
+    assert person.zakat_cycles.where(status: "active", lot_net: 2_000).exists?
+
+    person = family_member_with_due_and_running_years(name: "Omar")
+    get record_zakat_path(kind: "dependant", key: person.id, include_early: 1)
+    assert_difference "@cash.entries.count", 1 do
+      post pay_zakat_dependant_path(person), params: { recipient: "Charity", account_id: @cash.id, review_token: token }
+    end
+    assert_equal due + early, @cash.entries.order(:created_at).last.amount
+  end
+
   test "a payment already counted stays" do
     payment = @user.zakat_payments.create!(status: "paid", amount: 5, applied: 5, currency: "USD", paid_on: Date.current)
     delete zakat_payment_path(payment)
@@ -482,6 +509,22 @@ class ZakatPlanningControllerTest < ActionDispatch::IntegrationTest
   private
     # As Zakat::RefreshJob does after an account sync.
     def refresh = Zakat::Refresh.call(@user)
+
+    # A Shafi'i family member with $12,000: a completed year still unpaid, the next year of that
+    # money running, and $2,000 received today with its own year, which may be paid early.
+    def family_member_with_due_and_running_years(name: "Sara")
+      @user.zakat_settings.update_preferences(madhhab: "shafii")
+      person = @user.zakat_dependants.create!(name: name, relation: "spouse")
+      account("#{name}'s savings", 12_000, Depository.new).update!(zakat_dependant: person)
+      person.update!(tracking: { "evaluated_on" => Date.current.iso8601 })
+      person.zakat_cycles.create!(started_on: Date.current - 355, ends_on: Date.yesterday, calendar: "hijri",
+                                  status: "due", matured_on: Date.yesterday, matured_net: 10_000)
+      person.zakat_cycles.create!(started_on: Date.yesterday, ends_on: Date.current + 353, calendar: "hijri",
+                                  status: "active", lot_net: 10_000)
+      person.zakat_cycles.create!(started_on: Date.current, ends_on: Date.current + 354, calendar: "hijri",
+                                  status: "active", lot_net: 2_000)
+      person
+    end
 
     def token(name = "review_token")
       css_select("input[name=#{name}]").first["value"]
